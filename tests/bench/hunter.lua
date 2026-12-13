@@ -45,7 +45,7 @@ return function(seed,trace)
         end
         if trace then print(t,math.floor(x),math.floor(y),c.action,gap) end
         if t==duration then world.entities={} end
-        if t>duration and (x-320)^2+(y-280)^2<15^2 then return t,gap end
+        if t>duration and (x-320)^2+(y-280)^2<15^2 then return t,gap,speed,n,duration,drift end
     end
-    return 0,gap
+    return 0,gap,speed,n,duration,drift
 end

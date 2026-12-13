@@ -1,70 +1,118 @@
-"""Run identical synthetic scenarios on two releases. No game launches or saves."""
+"""Compare paired synthetic scenarios. No game launches or save files."""
 import argparse
-import csv
-import time
+import json
+import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile
+from time import perf_counter
+from zipfile import BadZipFile
 
-from runtime import ROOT, TESTS, runtime
+from benchmark import (COMBAT, ROOT, SCENES, SUITES, benchmark, cases, environment_key, snapshot)
+from results import fails, pair, report, show, show_changes, write_csv
+from samples import add_inputs, load_samples
 
-
-def run(game, mod, args):
-    lua = runtime(game, mod)
-    lua.execute((TESTS / "00_environment.lua").read_bytes())
-    bench = lua.execute((TESTS / "bench/scenes.lua").read_bytes())
-    for name in args.scenes:
-        begin = time.perf_counter()
-        results = []
-        for seed in range(args.start, args.start + args.count):
-            values = bench(name, seed, args.trace, args.legacy)
-            results.append(dict(values))
-        elapsed = time.perf_counter() - begin
-        n = len(results)
-        clear = sum(r["clear"] for r in results)
-        clean = sum(r["clear"] and not r["damage"] for r in results)
-        damage = sum(r["damage"] for r in results)
-        frames = sum(r["ticks"] for r in results)
-        shots = sum(r["shots"] for r in results)
-        hits = sum(r["hits"] for r in results)
-        print(f"{name:12}  {clear:3}/{n}  {clean:3}/{n}   {damage:4}   {frames/n:7.1f}"
-              f"    {hits:4}/{shots:<4}  {elapsed*1000/frames:6.3f}", flush=True)
-        for row in results:
-            yield {"scene": name, **row}
+OUTPUT = ROOT / ".offline/results"
 
 
-def compare(args, directory):
-    print("scene         passed  unhurt  damage  avg ticks   hit/shot    ms/tick")
-    with TemporaryDirectory() as temp:
-        for source in args.versions:
-            print(source.name)
-            mod = source
-            if source.suffix == ".zip":
-                mod = Path(temp) / source.stem / "isaac_speedrun_ai"
-                with ZipFile(source) as archive:
-                    archive.extractall(mod.parent)
-            rows = list(run(args.game, mod, args))
+def selection(args):
+    if args.rerun:
+        previous = json.loads(args.rerun.read_text(encoding="utf-8"))
+        todo = [(r["scene"], r["seed"]) for r in previous["cases"]
+                if r["issues"] or r["regression"] or r["slower"]]
+        if any(name not in SCENES or type(n) is not int or n < 1 for name,n in todo):
+            raise ValueError("Invalid cases in the report")
+        return todo
+    if args.suite or (args.audit and not args.scenes):
+        return cases(args.suite or "smoke")
+    return [(name, n) for name in args.scenes or COMBAT
+            for n in range(args.start or 1, (args.start or 1)+(args.count or 24))]
+
+
+def compare(args):
+    inputs = selection(args)
+    if not inputs:
+        print("No unresolved cases to rerun.")
+        return 0
+    if len(set(inputs)) != len(inputs):
+        raise ValueError("Duplicate cases. Specify each scene once.")
+    samples = load_samples(args.spikes_log, args.exit_log)
+    environment = environment_key(args.game, samples, args.legacy)
+    directory = args.csv
+    if args.audit and not directory:
+        group = "custom" if args.scenes else args.suite or "smoke"
+        directory = OUTPUT / ("trace" if args.trace else "rerun" if args.rerun else group)
+    elif args.trace and not directory and len(args.versions) == 2:
+        directory = OUTPUT / "trace"
+    versions, groups = [], []
+    started = perf_counter()
+    with TemporaryDirectory(prefix="isaac-bench-") as temp:
+        for i, source in enumerate(args.versions):
+            mod = Path(temp) / str(i)
+            digest = snapshot(source, mod)
+            print(f"\n{source.name} {digest[:10]} | {len(inputs)} cases", flush=True)
+            if i and digest == versions[0]["hash"]:
+                print("Identical Lua content. This is a repeatability check, not an improvement.")
+            rows, cached = benchmark(args, mod, inputs, samples, [environment, digest] if not i else None)
+            versions.append(dict(name=source.name, hash=digest, cached=cached))
+            groups.append(rows)
+            show(rows)
+            print("  baseline cache hit" if cached else "  simulated", flush=True)
             if directory:
-                directory.mkdir(parents=True, exist_ok=True)
-                with (directory / f"{source.stem}.csv").open("w", newline="") as f:
-                    writer = csv.DictWriter(f, sorted(rows[0]))
-                    writer.writeheader()
-                    writer.writerows(rows)
+                filename = source.stem
+                if sum(v.stem.lower() == filename.lower() for v in args.versions)>1 or filename.lower()=="diff":
+                    filename = str(i+1) + "-" + filename
+                write_csv(directory / (filename + ".csv"), rows)
+                if args.trace:
+                    for r in rows:
+                        write_csv(directory / f"{i+1}-{r['scene']}-{r['seed']}-trace.csv", r["trace"])
+    if len(groups) != 2:
+        return 0
+    diffs = pair(*groups, args)
+    show_changes(diffs)
+    if directory:
+        report(directory, args, versions, environment, *groups, diffs)
+    failed = fails(args.gate, diffs)
+    status = "FAIL" if failed else "observe" if args.gate == "off" else "OK"
+    print(f"Gate {args.gate}: {status} | {perf_counter()-started:.2f}s")
+    return int(failed)
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__,allow_abbrev=False)
+    parser.add_argument("game", type=Path)
+    parser.add_argument("versions", type=Path, nargs="*", help="baseline ZIP or folder, then candidate")
+    parser.add_argument("--audit", action="store_true", help=argparse.SUPPRESS)
+    select = parser.add_mutually_exclusive_group()
+    select.add_argument("--suite", choices=SUITES, help="predefined case IDs")
+    select.add_argument("--rerun", type=Path, help="retest unresolved cases from a report.json")
+    select.add_argument("--scenes", nargs="+", choices=SCENES)
+    parser.add_argument("--count", type=int, help="number per scene (24 by default)")
+    parser.add_argument("--start", type=int, help="first case ID (1 by default)")
+    parser.add_argument("--trace", action="store_true", help="serial trace, CSV and first decision change")
+    parser.add_argument("--legacy", action="store_true", help="earlier drift/friction in combat")
+    parser.add_argument("--csv", type=Path, help="directory for paired CSV, JSON and HTML")
+    parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1,4))
+    parser.add_argument("--gate", choices=["off", "regressions", "performance", "strict"])
+    parser.add_argument("--slow", type=int, default=15, help="flag successful cases slower by >= N ticks")
+    parser.add_argument("--fresh", action="store_true", help="recompute and update the audit baseline")
+    add_inputs(parser)
+    args = parser.parse_args(argv)
+    if any(i is not None and i<1 for i in (args.start, args.count, args.jobs, args.slow)):
+        parser.error("start, count, jobs and slow must be positive")
+    if (args.suite or args.rerun or args.audit and not args.scenes) and (args.start or args.count):
+        parser.error("Use --scenes with --start/--count instead of a preset or --rerun")
+    if not args.versions:
+        base = "1.1.0" if args.audit else "1.0.0"
+        args.versions = [ROOT / f"dist/IsaacSpeedrunAI-{base}.zip", ROOT / "isaac_speedrun_ai"]
+    args.gate = args.gate or ("regressions" if args.audit else "off")
+    if (args.audit or args.gate != "off") and len(args.versions) != 2:
+        parser.error("Paired checks require exactly two versions")
+    return args
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("game", type=Path)
-    parser.add_argument("versions", nargs="*", type=Path, default=[
-        ROOT / "dist/IsaacSpeedrunAI-1.0.0.zip", ROOT / "isaac_speedrun_ai"])
-    parser.add_argument("--scenes", nargs="+", default=[
-        "cross", "waves", "curve", "after", "sidestep", "pursuit", "cover", "swarm", "shell"])
-    parser.add_argument("--count", type=int, default=24)
-    parser.add_argument("--start", type=int, default=1)
-    parser.add_argument("--trace", action="store_true")
-    parser.add_argument("--legacy", action="store_true", help="use the earlier simplified drift and friction model")
-    parser.add_argument("--csv", type=Path)
-    options = parser.parse_args()
-    if options.count < 1:
-        parser.error("At least one seed is required.")
-    compare(options, options.csv)
+    try:
+        sys.exit(compare(parse_args()))
+    except (ValueError, OSError, BadZipFile, RuntimeError, KeyError, TypeError) as error:
+        sys.exit(f"Comparison error: {error}")

@@ -30,8 +30,9 @@ def cache_enums(game):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("mode", choices=(*GROUPS, "compare", "report", "setup"), nargs="?", default="all")
+    subcommand = len(sys.argv) > 1 and sys.argv[1] in ("compare", "audit", "samples", "report")
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False, add_help=not subcommand)
+    parser.add_argument("mode", choices=(*GROUPS, "compare", "audit", "samples", "report", "setup", "tools"), nargs="?", default="all")
     parser.add_argument("--game", type=Path, help="Game folder for setup, or use installed enums for this run")
     parser.add_argument("--mod", type=Path, help="Override the mod folder for a regression group")
     args, extra = parser.parse_known_args()
@@ -46,8 +47,8 @@ def main():
     if VENV.is_file():
         env.pop("PYTHONPATH", None)
         env.pop("PYTHONHOME", None)
-    if args.mode == "report":
-        script = ROOT / "tools/run_summary.py"
+    if args.mode in ("report", "samples"):
+        script = ROOT / ("tools/run_summary.py" if args.mode == "report" else "tests/samples.py")
         cmd = [python, str(script), *extra]
     else:
         game = args.game or API
@@ -56,10 +57,16 @@ def main():
         if not args.game and (not HASH.exists() or
                 hashlib.sha256((game / ENUMS).read_bytes()).hexdigest() != HASH.read_text().strip()):
             parser.error("Local API cache changed. Refresh it with setup --game <game folder>.")
-        if args.mode == "compare":
+        if args.mode == "tools":
+            if args.mod or extra:
+                parser.error("tools only accepts --game")
+            cmd = [python, str(ROOT / "tests/test_offline.py"), str(game)]
+        elif args.mode in ("compare", "audit"):
             if args.mod:
                 parser.error("Pass comparison folders or ZIP paths as positional arguments.")
             cmd = [python, str(ROOT / "tests/compare.py"), str(game), *extra]
+            if args.mode == "audit":
+                cmd.append("--audit")
         else:
             if extra:
                 parser.error("Unexpected arguments for regression group: " + " ".join(extra))
@@ -67,7 +74,10 @@ def main():
             if args.mod:
                 cmd.append(str(args.mod))
             cmd.extend(["--group", args.mode])
-    return subprocess.run(cmd, env=env).returncode
+    result = subprocess.run(cmd, env=env).returncode
+    if result == 0 and args.mode == "all":
+        return subprocess.run([python, str(ROOT / "tests/test_offline.py"), str(game)], env=env).returncode
+    return result
 
 
 if __name__ == "__main__":

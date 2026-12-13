@@ -5,6 +5,8 @@ local crossing=dofile(TEST_ROOT.."/bench/patrol.lua")
 local entrance=dofile(TEST_ROOT.."/bench/entrance.lua")
 local spikes=dofile(TEST_ROOT.."/bench/spikes.lua")
 local hunter=dofile(TEST_ROOT.."/bench/hunter.lua")
+local budget=dofile(TEST_ROOT.."/bench/budget.lua")
+local movement=dofile(TEST_ROOT.."/bench/movement.lua")
 local cfg=include("speedrun_ai.config")
 local E,G=EntityType,GridEntityType
 local sin,cos,pi,sqrt,abs,min,max=math.sin,math.cos,math.pi,math.sqrt,math.abs,math.min,math.max
@@ -14,33 +16,7 @@ local function hit(x,y,dx,dy,r)
     return (x+t*dx)^2+(y+t*dy)^2 < r*r
 end
 
-local function free(room,x,y,r)
-    if x<60+r or y<140+r or x>580-r or y>420-r then return false end
-    for _,wall in ipairs(room.blocks) do
-        if max(0,abs(x-wall.X)-20)^2+max(0,abs(y-wall.Y)-20)^2 < r*r then return false end
-    end
-    return true
-end
-
-local function step(p,c,room,legacy)
-    local mx,my=c.mx or 0,c.my or 0
-    assert(mx*mx+my*my<=1.0001,"Invalid stick length")
-    local v=p.Velocity
-    local drag,drive,blend=0.78,0.96*p.MoveSpeed,0.5
-    if not legacy then
-        if abs(mx)<0.025 then mx=0 end
-        if abs(my)<0.025 then my=0 end
-        drag=(mx==0 and my==0) and 0.775 or 0.62
-        drive=0.98*p.MoveSpeed+0.155*(mx*v.X+my*v.Y)
-        blend=0.544
-    end
-    local vx,vy=drag*v.X+drive*mx,drag*v.Y+drive*my
-    local x,y=p.Position.X,p.Position.Y
-    local u,w=x+(2-blend)*v.X+blend*vx,y+(2-blend)*v.Y+blend*vy
-    if free(room,u,y,p.Size) then x=u else vx=0 end
-    if free(room,x,w,p.Size) then y=w else vy=0 end
-    p.Position,p.Velocity=Vector(x,y),Vector(vx,vy)
-end
+local free,step=movement.free,movement.step
 
 return function(scene,seed,trace,legacy)
     if scene=="entrance" then
@@ -48,25 +24,34 @@ return function(scene,seed,trace,legacy)
         local mode=(seed-1)%4
         local previous=mode==1 and RoomType.ROOM_ANGEL or RoomType.ROOM_DEVIL
         if mode==2 then previous=nil end
-        local t,stepped,closest=entrance(speed,previous,({160,160,200,400})[mode+1],trace)
+        local t,stepped,closest,reason=entrance(speed,previous,({160,160,200,400})[mode+1],trace)
         local good=t>0 and (mode==3 and not stepped or mode<3 and stepped and closest>25^2)
-        return {ticks=t>0 and t or 190,clear=good,damage=0,shots=0,hits=0,seed=seed}
+        return {ticks=t>0 and t or 190,clear=good,damage=0,shots=0,hits=0,seed=seed,speed=speed,
+            variant=({"devil","angel","takeover","far"})[mode+1],timeout=reason=="timeout",
+            reason=reason or (not good and "entry_guard" or nil)}
     end
-    if scene=="spikes" then
+    if scene=="spikes" or scene=="spikes-back" then
+        -- Preserve the original first 48 IDs, then fill in the other nine offsets.
         local speed=({0.65,1,1.3,2})[1+(seed-1)//12%4]
-        local t,damage,turns=spikes(speed,(seed-1)%12*10,trace)
-        return {ticks=t>0 and t or 600,clear=t>0 and turns==0,damage=damage and 1 or 0,shots=0,hits=0,seed=seed}
+        local offset=(seed-1)%12*10+(seed-1)//48%10
+        local t,damage,turns,first,wait=spikes(speed,offset,trace,scene=="spikes-back")
+        return {ticks=t>0 and t or 600,clear=t>0 and turns==0,damage=damage and 1 or 0,shots=0,hits=0,
+            seed=seed,speed=speed,phase=offset,returns=turns,timeout=t==0,contact=first,wait=wait}
+    end
+    if scene=="budget" then
+        return budget(seed,trace)
     end
     if scene=="hunter" then
-        local t,gap=hunter(seed,trace)
-        return {ticks=t>0 and t or 200,clear=t>0,damage=gap<90 and 1 or 0,shots=0,hits=0,seed=seed}
+        local t,gap,speed,n,duration,drift=hunter(seed,trace)
+        return {ticks=t>0 and t or 200,clear=t>0,damage=gap<90 and 1 or 0,shots=0,hits=0,
+            seed=seed,speed=speed,variant=n,phase=duration,drift=drift,timeout=t==0}
     end
     if scene=="patrol" then
         local speed=({0.65,1,1.3,2})[1+(seed-1)//16%4]
         local phase=(seed-1)//2%8*5
         local ticks,distance=crossing(speed,phase,seed%2==0,trace)
         return {ticks=ticks==0 and 320 or ticks,clear=ticks>0,damage=distance<26 and 1 or 0,
-            shots=0,hits=0,seed=seed}
+            shots=0,hits=0,seed=seed,speed=speed,phase=phase,variant=seed%2==0 and "back" or "out",timeout=ticks==0}
     end
     local rng=seed*7919+137
     local function rand()
@@ -108,7 +93,7 @@ return function(scene,seed,trace,legacy)
         if inv==0 then damage,inv=damage+1,30 end
     end
     local function result(t,clear)
-        return {ticks=t,clear=clear,damage=damage,shots=shots,hits=hits,seed=seed}
+        return {ticks=t,clear=clear,damage=damage,shots=shots,hits=hits,seed=seed,speed=p.MoveSpeed,timeout=not clear}
     end
     local speed=({0.75,1,1.25,1.55})[1+seed%4]
     local side=seed%2==0 and 1 or -1

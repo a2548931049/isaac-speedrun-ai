@@ -2,7 +2,7 @@
 
 面向 PC 版《以撒的结合：忏悔》的单人 Lua Mod。进入一局后按 **F7**，AI 会从当前房间开始接手整局。默认追求尽快达成可用结局。它不需要另开程序、联网、调试控制台或 REPENTOGON。实机和离线验证的范围见[验证记录](TEST_REPORT.md)。
 
-继续开发请先读 [算法交接](HANDOFF.md)。本机已准备 [一键离线测试](Run-OfflineTests.cmd)，双击运行完整检查。只测恶魔房返回入口和错峰地刺可执行 `.\Run-OfflineTests.cmd transitions`。
+继续开发请先读 [算法交接](HANDOFF.md)。双击 [快速版本对照](Run-OfflineAudit.cmd)，用 17 个重点场景比较 1.1.0 和当前源码，报告在 `.offline/results/smoke/index.html`。双击 [全量离线回归](Run-OfflineTests.cmd) 检查 Lua 和工具本身。完整场景、逐帧轨迹、失败重跑和退出码见 [离线工具说明](tests/OFFLINE.md)。
 
 ## 这一版的变化
 

@@ -2,12 +2,13 @@
 from pathlib import Path
 
 from lupa.lua53 import LuaRuntime
+from samples import load_samples
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
 
 
-def runtime(game: Path, mod: Path) -> LuaRuntime:
+def runtime(game: Path, mod: Path, samples=None) -> LuaRuntime:
     lua = LuaRuntime(unpack_returned_tuples=True)
     lua.execute("""
         ItemConfig,RoomDescriptor = {},{}
@@ -20,5 +21,6 @@ def runtime(game: Path, mod: Path) -> LuaRuntime:
     lua.execute((game / "resources/scripts/enums.lua").read_bytes())
     lua.globals().MOD_ROOT = mod.resolve().as_posix()
     lua.globals().TEST_ROOT = TESTS.as_posix()
+    lua.globals().SAMPLES = lua.table_from(samples or load_samples(), recursive=True)
     lua.execute("function include(name) return dofile(MOD_ROOT..'/'..name:gsub('%.','/')..'.lua') end")
     return lua

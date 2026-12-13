@@ -1,0 +1,38 @@
+-- Independent circular collision against the fixture's walls in a 15 x 9 room.
+local min,max,abs=math.min,math.max,math.abs
+local function free(room,x,y,r)
+    if x<60+r or y<140+r or x>580-r or y>420-r then return false end
+    for _,wall in ipairs(room.blocks) do
+        if max(0,abs(x-wall.X)-20)^2+max(0,abs(y-wall.Y)-20)^2 < r*r then return false end
+    end
+    return true
+end
+
+local function step(p,c,room,legacy)
+    local mx,my=c.mx or 0,c.my or 0
+    assert(mx*mx+my*my<=1.0001,"Invalid stick length")
+    local v=p.Velocity
+    local drag,drive,blend=0.78,0.96*p.MoveSpeed,0.5
+    if not legacy then
+        if abs(mx)<0.025 then mx=0 end
+        if abs(my)<0.025 then my=0 end
+        drag=(mx==0 and my==0) and 0.775 or 0.62
+        drive=0.98*p.MoveSpeed+0.155*(mx*v.X+my*v.Y)
+        blend=0.544
+    end
+    local vx,vy=drag*v.X+drive*mx,drag*v.Y+drive*my
+    local x,y=p.Position.X,p.Position.Y
+    local u,w=x+(2-blend)*v.X+blend*vx,y+(2-blend)*v.Y+blend*vy
+    if free(room,u,y,p.Size) then x=u else vx=0 end
+    if free(room,x,w,p.Size) then y=w else vy=0 end
+    p.Position,p.Velocity=Vector(x,y),Vector(vx,vy)
+end
+
+local function refresh(room)
+    room.blocks={}
+    for i,tile in pairs(room.grids) do
+        if tile.collision~=0 then room.blocks[#room.blocks+1]=room:GetGridPosition(i) end
+    end
+end
+
+return {step=step,free=free,refresh=refresh}

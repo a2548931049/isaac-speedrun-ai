@@ -1,60 +1,57 @@
 -- Timing sampled from floor 5 of 60SN M19Z (room 1.953). Each lane is
 -- six tiles wide; the pairs retract 24 ticks apart in opposite directions.
-local Pilot,Arena=include("speedrun_ai.pilot"),include("speedrun_ai.arena")
+local Pilot=include("speedrun_ai.pilot")
+local movement=dofile(TEST_ROOT.."/bench/movement.lua")
 local cfg=include("speedrun_ai.config")
 local G,R=GridEntityType,RoomType
-local function simulate(speed,offset,trace)
+local function simulate(speed,offset,trace,reverse)
     local p,l,r=fakePlayer(),fakeLevel(),fakeRoom()
     world.p,world.room,world.level,world.entities=p,r,l,{}
-    p.Position,p.MoveSpeed,p.bombs=Vector(320,160),speed,0
+    p.Position,p.MoveSpeed,p.bombs=Vector(320,reverse and 400 or 160),speed,0
     l.stage=5
-    l:add(71,1,R.ROOM_DEFAULT,true)
-    l:add(97,2,R.ROOM_BOSS,false)
-    r:door(1,71,R.ROOM_DEFAULT,false)
-    r:door(3,97,R.ROOM_BOSS,false)
+    local origin,dest=reverse and 97 or 71,reverse and 71 or 97
+    l:add(origin,1,R.ROOM_DEFAULT,true)
+    l:add(dest,2,R.ROOM_BOSS,false)
+    r:door(reverse and 3 or 1,origin,R.ROOM_DEFAULT,false)
+    r:door(reverse and 1 or 3,dest,R.ROOM_BOSS,false)
     for col=6,13 do r:put(col,2,G.GRID_ROCK,3) end
     for col=3,11 do r:put(col,4,G.GRID_ROCK,3) end
     for col=1,8 do r:put(col,6,G.GRID_ROCK,3) end
     for _,row in ipairs({3,4}) do r:put(13,row,G.GRID_ROCK,3) end
     for row=4,6 do r:put(1,row,G.GRID_ROCK,3) end
-    local spikes={}
+    local spikes,clock={},SAMPLES.clock
     for j=0,5 do
         for _,cell in ipairs({{6+j,3},{8-j,5}}) do
             local x,y=cell[1],cell[2]
             r:put(x,y,G.GRID_SPIKES_ONOFF,0)
             local tile=r.grids[x+r.w*y]
             tile.ToSpikes=function(self) return self end
-            tile.x,tile.y,tile.phase=40+40*x,120+40*y,11+24*(j//2)
+            tile.x,tile.y,tile.phase=40+40*x,120+40*y,assert(clock.phases[x+r.w*y])
             spikes[#spikes+1]=tile
         end
     end
-    local arena,ai=Arena.new(r,false),Pilot.new(cfg)
-    local damage,turns=false,0
+    movement.refresh(r)
+    local ai=Pilot.new(cfg)
+    local contact,turns,wait=nil,0,0
     for t=1,600 do
         world.time,r.frame=t,t
         for _,tile in ipairs(spikes) do
-            local cycle=(t+offset-tile.phase)%120
-            tile.State,tile.Timeout=cycle<60 and 1 or 0,60-cycle%60
+            local cycle=(t+offset-tile.phase)%clock.period
+            tile.State=cycle<clock.safe and 1 or 0
+            tile.Timeout=(cycle<clock.safe and clock.safe or clock.period)-cycle
         end
         local c=ai:tick(Game(),p)
-        local x,y,v=p.Position.X,p.Position.Y,p.Velocity
-        local mx,my=c.mx or 0,c.my or 0
-        if math.abs(mx)<0.025 then mx=0 end
-        if math.abs(my)<0.025 then my=0 end
-        local k=0.98*speed+0.155*(mx*v.X+my*v.Y)
-        local drag=mx==0 and my==0 and 0.775 or 0.62
-        local vx,vy=v.X*drag+mx*k,v.Y*drag+my*k
-        local u,w=x+1.456*v.X+0.544*vx,y+1.456*v.Y+0.544*vy
-        if not arena:free(u,y,10,nil,true) then u,vx=x,0 end
-        if not arena:free(u,w,10,nil,true) then w,vy=y,0 end
-        p.Position,p.Velocity=Vector(u,w),Vector(vx,vy)
+        movement.step(p,c,r)
+        local u,w,my=p.Position.X,p.Position.Y,c.my or 0
         for _,tile in ipairs(spikes) do
-            if tile.State==0 and math.abs(u-tile.x)<28 and math.abs(w-tile.y)<28 then damage=true end
+            if tile.State==0 and math.abs(u-tile.x)<28 and math.abs(w-tile.y)<28 then contact=contact or t end
         end
         if c.action=="return" then turns=turns+1 end
-        if trace and (t%5==0 or damage) then print(t,math.floor(u),math.floor(w),c.action,damage) end
-        if w>391 and math.abs(u-320)<18 and my>0 then return t,damage,turns end
+        if c.action=="waitSpikes" then wait=wait+1 end
+        if trace and (t%5==0 or contact==t) then print(t,math.floor(u),math.floor(w),c.action,contact) end
+        local exit=reverse and w<169 and my<0 or not reverse and w>391 and my>0
+        if exit and math.abs(u-320)<18 then return t,contact~=nil,turns,contact,wait end
     end
-    return 0,damage,turns
+    return 0,contact~=nil,turns,contact,wait
 end
 return simulate

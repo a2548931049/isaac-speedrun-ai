@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Isaac AI · 离线对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px max(14px,3vw) 60px;max-width:1190px;color:#202f38;background:#f6f8f9;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:18px;margin:22px 0 8px}
+header,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}
+small,p{color:#546874;font-size:14px}#ver{overflow-wrap:anywhere}
+#gate{font-weight:bold}.bad{color:#af3c1d}.good{color:#087859}
+.scroll{overflow:auto;background:white;border:1px solid #dae3e7;border-radius:9px;margin:10px 0}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}
+th,td{padding:8px 12px}th{background:#e7eef2;font-weight:500}td{border-top:1px solid #edf0f3}
+td:first-child,th:first-child{text-align:left}tbody tr:hover{background:#f3f7fa}
+button,select{font:inherit;border-radius:6px;background:white;border:1px solid #bfced6;color:inherit;padding:4px 9px;cursor:pointer}
+button{color:#155783}button:hover{background:#ecf5fd}input[type=range]{width:100%}
+textarea{width:100%;background:#1d3242;color:#fafdfd;border:none;border-radius:7px;padding:10px;resize:vertical}
+#map{display:block;max-height:350px;width:100%;background:white;border:1px solid #dae3e7;border-radius:8px}
+.old{color:#96540c}.new{color:#145eab}
+</style>
+<header><h1>Isaac AI · 离线对照</h1><strong id="gate"></strong></header>
+<p id="ver"></p>
+<section id="traces" hidden>
+  <h2>逐帧轨迹</h2>
+  <div class="bar"><select id="case" aria-label="轨迹场景"></select><span id="first"></span></div>
+  <div id="a" class="old"></div><div id="b" class="new"></div>
+  <svg id="map" role="img" aria-label="两版角色位置轨迹，圆形为基线，方形为待测"></svg>
+  <input type="range" id="frame" min="0" aria-label="轨迹采样序号">
+  <p>记录每次决策前的位置。两版各自执行按键，首次分歧后环境可能不同。</p>
+</section>
+<h2>场景成绩</h2>
+<div class="bar"><label><input type="checkbox" id="expand"> 按移速细分</label><small>基线 → 待测 · 单位为模拟逻辑帧，超时计入均值和 P95</small></div>
+<div class="scroll"><table>
+<thead><tr><th>场景</th><th>场次</th><th>通过</th><th>无伤</th><th>新增无伤</th><th>失去无伤</th><th>超时</th><th>平均帧</th><th>P95</th><th>命中 / 发射</th></tr></thead>
+<tbody id="groups"></tbody></table></div>
+<h2>逐场复现</h2>
+<div class="bar">
+<select id="scene" aria-label="场景"><option value="">全部场景</option></select>
+<select id="filter" aria-label="结果"><option value="review">待查问题和变慢</option><option value="regression">新增退步</option><option value="lost">失去无伤</option><option value="damage">受击</option><option value="timeout">超时</option><option value="return">折返</option><option value="slower">耗时退步</option><option value="gained">新增无伤</option><option value="all">全部结果</option></select>
+<span id="total" aria-live="polite"></span></div>
+<div class="scroll"><table>
+<thead><tr><th>场景 / 序号</th><th>移速</th><th>结果</th><th>受击</th><th>用时</th><th>帧差</th><th>PowerShell</th></tr></thead>
+<tbody id="detail"></tbody></table></div>
+<textarea id="cmd" hidden readonly aria-label="复现命令"></textarea>
+<p id="rule"></p>
+<script type="application/json" id="payload">__REPORT__</script>
+<script>
+const data=JSON.parse(document.getElementById("payload").textContent)
+const el=id=>document.getElementById(id), text=(id,s)=>el(id).textContent=s
+const labels={timeout:"超时",failed:"未通过",damage:"受击",return:"折返",entry_guard:"入口保护",replan:"放弃入口",wasted_key:"误耗钥匙",wasted_bomb:"误耗炸弹"}
+const versions=data.versions.map(v=>v.name+" ("+v.hash.slice(0,10)+")")
+text("ver",versions.join(" → ")+(data.versions[0].hash===data.versions[1].hash?" · 两份 Lua 内容一致":""))
+text("gate",data.cases.length+" 场 · "+data.gate+" · "+(data.failed?"未达标":data.gate==="off"?"仅观察":"达标"))
+el("gate").className=data.failed?"bad":"good"
+text("rule","耗时退步按两版均通过且增加至少 "+data.slow+" 帧计算。折返按返回动作识别。编号为测试输入序号。")
+function row(id,values){
+  const tr=el(id).insertRow()
+  values.forEach(v=>{const td=tr.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v})
+  return tr
+}
+function groups(){
+  el("groups").replaceChildren()
+  for(const g of data.groups){
+    if(g.speed!==null&&!el("expand").checked) continue
+    const pair=k=>g.old[k]+" → "+g.new[k]
+    const tr=row("groups",[g.speed===null?g.scene:g.scene+" × "+g.speed,g.new.n,pair("passed"),pair("unhurt"),g.gained,g.lost,pair("timeouts"),pair("mean"),pair("p95"),g.new.hits+" / "+g.new.shots])
+    if(g.lost)tr.cells[5].className="bad"
+    if(g.gained)tr.cells[4].className="good"
+  }
+}
+for(const g of data.groups) if(g.speed===null) el("scene").add(new Option(g.scene,g.scene))
+function details(){
+  const f=el("filter").value,s=el("scene").value
+  const rows=data.cases.filter(r=>(!s||r.scene===s)&&(f==="all"|| (f==="review"?r.issues||r.slower||r.regression:r[f]||r.issues.split(",").includes(f))))
+  rows.sort((a,b)=>Number(!!b.regression)-Number(!!a.regression)||b.delta-a.delta)
+  el("detail").replaceChildren()
+  text("total",rows.length+" 场")
+  el("cmd").hidden=true
+  for(const r of rows){
+    const button=document.createElement("button")
+    button.textContent="复制命令"
+    button.onclick=async()=>{
+      try{await navigator.clipboard.writeText(r.replay);button.textContent="已复制"}
+      catch{el("cmd").hidden=false;el("cmd").value=r.replay;el("cmd").select();el("cmd").scrollIntoView({block:"nearest"})}
+    }
+    const status=r.issues?r.issues.split(",").map(x=>labels[x]||x).join("、"):r.gained?"新增无伤":"无伤"
+    const tr=row("detail",[r.scene+" #"+r.seed,r.speed,(r.regression?"新增退步 · ":"")+status+(r.slower?" · 变慢":""),r.oldDamage+" → "+r.damage,r.before+" → "+r.after,(r.delta>0?"+":"")+r.delta,button])
+    if(r.regression||r.gained)tr.cells[2].className=r.regression?"bad":"good"
+  }
+}
+el("expand").onchange=groups
+el("filter").onchange=el("scene").onchange=details
+if(!data.cases.some(r=>r.issues||r.slower||r.regression))el("filter").value="all"
+groups();details()
+if(data.traces){
+  el("traces").hidden=false
+  data.cases.forEach((r,i)=>el("case").add(new Option(r.scene+" #"+r.seed,i)))
+  const map=el("map"),frame=el("frame")
+  function shape(tag,attrs){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",tag)
+    for(const k in attrs)node.setAttribute(k,attrs[k])
+    map.append(node)
+  }
+  function paint(){
+    const tracks=data.traces[el("case").value]
+    map.replaceChildren()
+    for(const [name,id,color] of [["old","a","#96540c"],["new","b","#145eab"]]){
+      const t=tracks[name],i=Math.min(+frame.value,t.length-1),p=t[i]
+      text(id,(id==="a"?"● 基线":"■ 待测")+" · 第 "+p.tick+" 帧 · "+p.action+" "+p.goal+" "+p.use+" · 位置 "+Math.round(p.x)+", "+Math.round(p.y)+" · 受阻 "+p.stuck+" · 无输出 "+p.dry)
+      const line={stroke:color,fill:"none","stroke-width":4,points:t.map(p=>[p.x,p.y].join(",")).join(" ")}
+      shape("polyline",{...line,opacity:.18})
+      shape("polyline",{...line,points:t.slice(0,i+1).map(p=>[p.x,p.y].join(",")).join(" "),"stroke-dasharray":id==="a"?"6 4":"none"})
+      if(id==="a")shape("circle",{cx:p.x,cy:p.y,r:10,fill:color})
+      else shape("rect",{x:p.x-6,y:p.y-6,width:12,height:12,fill:color})
+    }
+  }
+  function select(){
+    const i=el("case").value,t=data.traces[i],r=data.cases[i]
+    map.setAttribute("viewBox",r.scene==="patrol"?"40 120 1080 600":"40 120 560 320")
+    text("first",r.firstChange===null?"决策一致":"首次决策分歧在第 "+r.firstChange+" 帧")
+    frame.max=Math.max(t.old.length,t.new.length)-1
+    frame.value=r.firstChange===null?frame.max:Math.max(0,r.firstChange-t.old[0].tick)
+    paint()
+  }
+  el("case").onchange=select
+  frame.oninput=paint
+  select()
+}
+</script>
+</html>
