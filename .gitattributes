@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.zip binary
+# Keep the original release and sampled logs byte-identical on Windows.
+isaac_speedrun_ai/** -text !eol
+tests/fixtures/*.txt -text !eol

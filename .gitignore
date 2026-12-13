@@ -1,0 +1,5 @@
+/.offline/
+/compare-results/
+/patrol-results/
+__pycache__/
+*.pyc

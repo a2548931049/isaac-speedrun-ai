@@ -1,0 +1,204 @@
+-- A room snapshot with 0-based grid indices (including the wall ring).
+-- Never keep a game userdata alive across room transitions.
+local Arena = {}
+Arena.__index = Arena
+local G, K = GridEntityType, GridCollisionClass
+local abs, min, max, ceil, floor, sqrt = math.abs, math.min, math.max, math.ceil, math.floor, math.sqrt
+
+function Arena.new(room, flying)
+    local a = setmetatable({
+        size = room:GetGridSize(), width = room:GetGridWidth(), flying = flying,
+        cells = {}, exits = {}, rocks = {}, plates = {}, obstacles = {}, spikes = {}, locks = {},
+    }, Arena)
+    local origin = room:GetGridPosition(0)
+    a.x0, a.y0 = origin.X, origin.Y
+    for i = 0, a.size - 1 do
+        local pos = room:GetGridPosition(i)
+        local grid, collision = room:GetGridEntity(i), room:GetGridCollision(i)
+        local kind = grid and grid:GetType() or G.GRID_NULL
+        local wall = collision == K.COLLISION_WALL or collision == K.COLLISION_WALL_EXCEPT_PLAYER
+            or kind == G.GRID_WALL or kind == G.GRID_DOOR or not room:IsPositionInRoom(pos, 0)
+        local solid = collision == K.COLLISION_SOLID or collision == K.COLLISION_OBJECT
+        local pit = collision == K.COLLISION_PIT
+        local timed = kind == G.GRID_SPIKES_ONOFF and not flying
+        local spikes = (kind == G.GRID_SPIKES and grid.State ~= 1) or timed or kind == G.GRID_ROCK_SPIKED
+        local trap = kind == G.GRID_TRAPDOOR or kind == G.GRID_STAIRS or kind == G.GRID_TELEPORTER
+        local plate = kind == G.GRID_PRESSURE_PLATE
+        local blocked = wall or (not flying and (solid or pit)) or kind == G.GRID_PILLAR
+        if trap or plate then blocked = wall end
+        local c = {
+            i = i, x = pos.X, y = pos.Y, kind = kind, blocked = blocked,
+            shot = solid or wall, wall = wall, trap = trap, spikes = spikes and not flying,
+            slow = not flying and kind == G.GRID_SPIDERWEB, plate = plate, timed = timed,
+        }
+        a.cells[i] = c
+        if timed then a.hasTimed = true end
+        if not wall then
+            if kind==G.GRID_LOCK and blocked then a.locks[#a.locks+1]=c end
+            if c.spikes then a.spikes[#a.spikes+1] = c end
+            if kind == G.GRID_TRAPDOOR then a.exits[#a.exits + 1] = c end
+            if plate and grid.State ~= 3 then a.plates[#a.plates + 1] = c end
+            if solid and (kind == G.GRID_ROCKT or kind == G.GRID_ROCK_SS) then
+                a.rocks[#a.rocks + 1] = c
+            end
+            if solid and (kind == G.GRID_POOP or kind == G.GRID_TNT or kind == G.GRID_ROCK
+                or kind == G.GRID_ROCKT or kind == G.GRID_ROCK_ALT or kind == G.GRID_ROCK_BOMB
+                or kind == G.GRID_ROCK_SS or kind == G.GRID_ROCK_GOLD or kind == G.GRID_ROCK_ALT2) then
+                a.obstacles[#a.obstacles + 1] = c
+            end
+        end
+    end
+    a.dirs = {1, a.width, -1, -a.width}
+    return a
+end
+
+function Arena:index(x, y)
+    local col = floor((x - self.x0 + 20) / 40)
+    if col < 0 or col >= self.width then return -1 end
+    return col + floor((y - self.y0 + 20) / 40) * self.width
+end
+
+-- Test the player's circular footprint against the tile and its near edges.
+-- Three neighbouring cells suffice because the radius is less than half a tile.
+local function closed(c, allowed, risk)
+    return not c or c.blocked or (c.i ~= allowed and (c.trap
+        or (c.spikes and not (risk==true or (risk=="timed" and c.timed)))))
+end
+
+function Arena:free(x, y, radius, allowed, risk, square)
+    local i = self:index(x,y)
+    local cells, c = self.cells, self.cells[i]
+    if closed(c, allowed, risk) then return false end
+    local dx, dy = x - c.x, y - c.y
+    local ex, ey = 20 - abs(dx), 20 - abs(dy)
+    local ix, iy = dx < 0 and -1 or 1, dy < 0 and -self.width or self.width
+    if ex < radius and closed(cells[i + ix], allowed, risk) then return false end
+    if ey < radius and closed(cells[i + iy], allowed, risk) then return false end
+    if (ex*ex + ey*ey < radius*radius or (square and ex<radius and ey<radius))
+        and closed(cells[i + ix + iy], allowed, risk) then return false end
+    return true
+end
+
+function Arena:line(x, y, tx, ty, spectral)
+    local dx, dy = tx - x, ty - y
+    local n = max(1, ceil(max(abs(dx), abs(dy)) / 12))
+    for j = 1, n - 1 do
+        local c = self.cells[self:index(x + dx*j/n, y + dy*j/n)]
+        if not c or c.wall or (not spectral and c.shot) then return false end
+    end
+    return true
+end
+
+-- Avoid cutting a corner or smoothing the path through an unchosen item.
+function Arena:walkable(x, y, tx, ty, radius, cost, goal, risk)
+    local dx, dy = tx - x, ty - y
+    local start = self:index(x, y)
+    -- An item can sit off-centre. Crossing the next tile can still touch
+    -- it even when no tile centre on the path is marked as protected.
+    if cost and cost.guards then
+        local length2=max(0.001,dx*dx+dy*dy)
+        for _,h in ipairs(cost.guards) do
+            if h.i~=goal then
+                local ax,ay=x-h.x,y-h.y
+                local t=min(1,-(ax*dx+ay*dy)/length2)
+                if t>0 and (ax+dx*t)^2+(ay+dy*t)^2<(radius+h.r)^2 then return false end
+            end
+        end
+    end
+    local n = max(1, ceil(sqrt(dx*dx + dy*dy) / 9))
+    for j = 1, n do
+        local u, v = x + dx*j/n, y + dy*j/n
+        local i = self:index(u, v)
+        if not self:free(u, v, radius, goal, risk) then return false end
+        if cost and i ~= start and i ~= goal and (cost[i] or 0) >= 3 then return false end
+    end
+    return true
+end
+
+-- Small positive-weight grid. Requeue on improvement. A single flood builds
+-- paths to every pickup, firing position and door, including in L-shaped rooms.
+function Arena:flood(x, y, cost, risk, removable, reverse)
+    local start = self:index(x, y)
+    local source = self.cells[start]
+    if not source or source.blocked then
+        local best = math.huge
+        for i = 0, self.size - 1 do
+            local c = self.cells[i]
+            local d = (c.x-x)^2 + (c.y-y)^2
+            if not c.blocked and d < best then best, start = d, i end
+        end
+    end
+    if not self.cells[start] or self.cells[start].blocked then
+        return {start=start,prev={},dist={},cost=cost,risk=risk}
+    end
+    local q, queued, prev, dist = {start}, {[start]=true}, {}, {[start]=0}
+    local head = 1
+    while head <= #q do
+        local i = q[head]
+        queued[i], head = nil, head + 1
+        local at = self.cells[i]
+        local extra = (removable and removable[i] and removable[i].cost or cost and cost[i] or 0) + (at.slow and 1.5 or 0)
+            + (at.plate and 4 or 0) + (at.spikes and (at.timed and 2 or 14) or 0)
+        if (i == start or not at.trap) and (i == start or extra < 1000) then
+            local base = dist[i] + 1 + (i == start and 0 or extra)
+            for _, step in ipairs(self.dirs) do
+                local j = i + step
+                local c = self.cells[j]
+                local value=base
+                if cost and cost.flow and cost.flow[reverse and i or j]==(reverse and step or -step) then
+                    value=value+cost.against
+                end
+                if c and (not c.blocked or (removable and removable[j]))
+                    and (risk==true or not c.spikes or (risk=="timed" and c.timed))
+                    and abs(c.x-at.x) <= 41
+                    and value < (dist[j] or math.huge) then
+                    prev[j], dist[j] = i, value
+                    if not queued[j] then q[#q+1], queued[j] = j, true end
+                end
+            end
+        end
+    end
+    return {start=start, prev=prev, dist=dist, cost=cost, risk=risk}
+end
+
+-- Walk backward from the goal and choose the furthest visible waypoint.
+function Arena:waypoint(tree, p, goal, x, y)
+    if not tree.dist[goal] then return nil end
+    local r = min(15, max(8, p.r + 1))
+    local i = goal
+    while i and i ~= tree.start do
+        local c = self.cells[i]
+        local u, v = c.x, c.y
+        if i == goal and x then u, v = x, y end
+        if tree.prev[i]==tree.start then
+            local center=self.cells[tree.start]
+            if tree.cost and tree.cost.tight and (center.x-p.x)^2+(center.y-p.y)^2>8^2
+                and not self:walkable(p.x,p.y,u,v,r,tree.cost,goal,tree.risk) then
+                return center.x,center.y,center.i
+            end
+            return u,v,i
+        end
+        if not (tree.cost and tree.cost.tight) and self:walkable(p.x,p.y,u,v,r,tree.cost,goal,tree.risk) then
+            return u, v, i
+        end
+        i = tree.prev[i]
+    end
+    local c = self.cells[goal]
+    return x or c.x, y or c.y, goal
+end
+
+-- Choose an approach square that can be reached without passing through
+-- the object, e.g. for a tinted rock or an obstacle in a narrow corridor.
+function Arena:adjacent(tree, i)
+    local best, distance
+    for _, step in ipairs(self.dirs) do
+        local j = i + step
+        local d, c = tree.dist[j], self.cells[j]
+        if d and not c.trap and not c.spikes and (not distance or d < distance) then
+            best, distance = c, d
+        end
+    end
+    return best
+end
+
+return Arena
