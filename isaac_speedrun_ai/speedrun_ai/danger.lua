@@ -84,9 +84,32 @@ local function segment(list,h,p,ax,ay,bx,by,t0,t,r,margin,weight,reach)
             or min(ay,by)>p.y+extent or max(ay,by)<p.y-extent then return end
     end
     local z={ax=ax,ay=ay,bx=bx,by=by,r=r,margin=margin,weight=weight,limit=bound^2}
+    if shape~="beam" and shape~="ring" then
+        z.left,z.top=min(ax,bx)-bound,min(ay,by)-bound
+        z.right,z.bottom=max(ax,bx)+bound,max(ay,by)+bound
+    end
     if shape=="beam" then beam(h,z,t0,t)
     elseif shape=="ring" then z.radius=h.radius end
     list[#list+1]=z
+end
+
+-- Distinguish many parallel shots from a volley arriving from several
+-- directions. Only the latter needs space to turn in more than one axis.
+local function pressure(s)
+    if not s.fight or s.build.melee or s.mom or s.withdraw or s.recovery or s.hunter then
+        return false,false
+    end
+    local count,ux,uy=0,0,0
+    for _,h in ipairs(s.hazards) do
+        if h.hazard=="shot" then
+            local speed=sqrt(h.vx*h.vx+h.vy*h.vy)
+            if speed>0.1 then
+                count=count+1
+                ux,uy=ux+h.vx/speed,uy+h.vy/speed
+            end
+        end
+    end
+    return count>=2,count>=6 and ux*ux+uy*uy<(count*0.6)^2
 end
 
 function Danger.prepare(s,mem,cfg)
@@ -97,6 +120,7 @@ function Danger.prepare(s,mem,cfg)
     local speed=max(s.build.moveSpeed,2*abs(p.vx),2*abs(p.vy))
     local steps={{},{},{},{},{},{},{}}
     s.steps=steps
+    s.volley,s.surrounded=pressure(s)
     local moving=0
     for _,h in ipairs(s.hazards) do
         local kind=h.hazard
@@ -105,10 +129,12 @@ function Danger.prepare(s,mem,cfg)
         local shot=kind=="shot"
         local r=h.r+p.r+(shot and 0.8 or 0)+(h.chaser and 5 or 0)
         local margin=solid and 4 or base+(h.chaser and 17 or contact and 5 or 0)
+        -- Preserve the physical hit radius, but allow narrow escape gaps.
+        if shot and s.surrounded and r<22 then margin=base*8/11 end
         if kind=="barrel" then margin=87*cfg.caution end
         if contact and h.priority>0 and not s.build.melee and s.build.range>125 then
             -- Do not kite a pursuer right into another enemy's muzzle.
-            margin=max(margin,55*cfg.caution)
+            margin=max(margin,78*cfg.caution)
         end
         if contact and h.boom and not s.build.immune and not s.build.melee and s.build.range>=120 then
             margin=max(margin,82*cfg.caution)
@@ -159,9 +185,15 @@ end
 
 function Danger.loss(list,x,y,u,v)
     local total=0
+    local left,right,top,bottom=min(x,u),max(x,u),min(y,v),max(y,v)
     for j=1,#list do
         local z=list[j]
-        local d=distance(z,x-z.ax,y-z.ay,u-z.bx,v-z.by)
+        -- A disjoint swept box rules out even a near miss. Beams and rings
+        -- still require their full distance test.
+        local d=math.huge
+        if not z.left or (right>=z.left and bottom>=z.top and left<=z.right and top<=z.bottom) then
+            d=distance(z,x-z.ax,y-z.ay,u-z.bx,v-z.by)
+        end
         if d<z.limit then
             local gap=sqrt(d)-z.r
             -- A hit must cost more than a missed shot. Smooth the buffer

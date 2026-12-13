@@ -80,6 +80,33 @@ local function forecast(f,b,t)
     return {x=x,y=y,cx=cx,cy=cy,drift=drift(f,b)*0.48}
 end
 
+-- Only ordinary, uncharged cardinal tears use this model. In particular
+-- do not make an aim correction delay a charge, a shield or a familiar.
+local function singleTear(s)
+    local b=s.build
+    return b.kind=="tears" and b.charge==0 and b.delay>=7 and not s.origin
+        and not b.steady and not b.homing and not b.revelation and not b.analog
+        and not b.wiz and not b.spread and not b.risky and not b.focus and not b.shield
+        and not b.accurate
+end
+
+-- Estimate flight time along the firing axis. A shot fired while stepping
+-- toward the enemy spends less time drifting sideways than a stationary one.
+local function tearMiss(x,y,vx,vy,f,b,t,sx,sy)
+    local cx,cy=project(f,t)
+    local dx,dy=cx-x,cy-y
+    local horizontal=abs(dx)>=abs(dy)
+    if sx then horizontal=sx~=0 end
+    local axis=horizontal and dx or dy
+    local dir=(horizontal and sx or sy) or sign(axis)
+    local drift=horizontal and vx or vy
+    local along=horizontal and f.travelX or f.travelY
+    local speed=b.shotSpeed+max(0,dir*drift)-dir*along
+    local flight=min(24,abs(axis)/max(2,speed))
+    local tx,ty=project(f,t+flight)
+    return abs(horizontal and ty-y-vy*flight or tx-x-vx*flight)
+end
+
 local function through(s,f)
     local bonus = 0
     if not (s.build.pierce or s.build.blast or s.build.spread) then return 0 end
@@ -143,6 +170,9 @@ function Aim.select(s, arena, mem)
             end
         elseif not hidden or hidden.d > f.d then hidden = f end
     end
+    -- A defeated target can disappear before we sample its final HP.
+    -- Do not penalize the next firing lane for that target's history.
+    if mem.target and history[mem.target] and not mem.tracks[mem.target] then progress=true end
     mem.dry=progress and 0 or (mem.dry or 0)+1
     if not target and hidden then
         target = hidden
@@ -160,6 +190,12 @@ function Aim.select(s, arena, mem)
         target.near = max(b.near, s.p.r + target.r + (b.melee and 5 or 15))
         if target.boom and not b.immune then target.near = max(109,target.near) end
         target.ideal = max(target.near+10,b.ideal)
+        target.single=target.targetable and singleTear(s)
+        if target.single and not b.fragile and not target.boss and (target.chaser or target.priority>0) then
+            -- A slower player needs more time to get out of a shooter's line.
+            local spacing=target.priority>0 and max(90,140-b.moveSpeed*4) or 100
+            target.ideal=min(target.ideal,max(target.near+10,spacing))
+        end
         if target.bait and not b.risky then target.ideal=max(target.near+10,min(target.ideal,116)) end
         local approach=(s.p.x-target.x)*target.vx+(s.p.y-target.y)*target.vy
         if target.chaser and approach>target.d and not b.risky and not b.fragile then
@@ -247,6 +283,10 @@ function Aim.fire(s, arena, mem, f)
     end
     if b.analog then sx,sy=direction(x,y,b) end
     local miss = Aim.miss(x,y,b)
+    local single=f.targetable and singleTear(s)
+    if single then
+        miss=tearMiss(from.x,from.y,s.launchX or from.vx,s.launchY or from.vy,f,b,0,sx,sy)
+    end
     local width = f.r + (b.beam and 10 or 6) + (b.homing and 44 or 0)
         + (b.kind == "ring" and 30 or 0) + (b.spread and not b.focus and 13 or 0)
     local inRange = f.d < b.range + f.r + 12
@@ -280,12 +320,20 @@ function Aim.fire(s, arena, mem, f)
     if not allowed or (b.risky and not aligned) or (b.accurate and not aligned and not b.shield) then return 0,0 end
     -- With slow single tears the cooldown for a certain miss can be much
     -- longer than the final adjustment. Limit the wait to a few ticks.
-    if b.kind=="tears" and b.delay>=7 and not b.steady and not b.homing and not b.revelation
-        and not b.shield and not b.spread and not b.risky and s.p.fireDelay<1 and f.targetable
+    local wait=0
+    -- A briefly exposed, passive target may close again before we realign.
+    local finish=not f.chaser and f.priority==0 and f.hp<=b.damage
+    if single and not finish and f.d>52 and (not f.clear or not inRange or miss>width-2) then
+        wait=min(8,b.delay-1)
+    elseif not single and b.kind=="tears" and b.delay>=7 and not b.steady and not b.homing
+        and not b.revelation and not b.shield and not b.spread and not b.risky and f.targetable
         and (not f.chaser or (s.p.x-f.x)*f.vx+(s.p.y-f.y)*f.vy<f.d)
         and f.clear and inRange and not aligned and miss<width+33 and f.d>68 then
+        wait=3
+    end
+    if wait>0 and s.p.fireDelay<1 then
         mem.waitAim=(mem.waitAim or 0)+1
-        if mem.waitAim<=3 then return 0,0 end
+        if mem.waitAim<=wait then return 0,0 end
     end
     mem.waitAim=0
     if b.revelation and mem.held >= 78 and aligned then
@@ -325,6 +373,13 @@ function Aim.shotCost(x,y,vx,vy,f,b)
     local mark=f.nextShot
     local dx,dy=mark.x-x,mark.y-y
     if dx*dx+dy*dy>(b.range+f.r+18)^2 then return 45 end
+    if f.single then
+        -- Movement prediction uses double velocity. At release the caller
+        -- already blended velocities across the input change.
+        local scale=f.fireAt==0 and 0.48 or 0.60
+        local miss=tearMiss(x,y,vx*scale,vy*scale,f,b,f.fireAt)
+        return min(100,0.25*miss+max(0,miss-f.r)*3+(miss>f.r+4 and 45 or 0))
+    end
     local miss=Aim.miss(dx-vx*mark.drift,dy-vy*mark.drift,b)
     return min(74,0.38*miss+max(0,miss-f.r-1)*1.8)
 end

@@ -8,7 +8,11 @@ Git 标签 `v1.1.0` 保存了原始发行基线。优先运行 `.\Run-OfflineTes
 
 1.1.1 候选版已修复两个离线反例。用 `audit --scenes spikes-back --start 13 --count 1 --trace` 对照基线第 209 帧碰刺和候选版第 111 帧抵达。用 `audit --scenes budget --start 2 --count 1 --trace` 对照一把钥匙时基线等待 600 帧和候选版第 91 帧抵达。两版在两例中都从第 4 帧开始分歧。入口近门仍待实机复测。
 
-当前全量回归为 350 项 Lua 断言和 5 组 Python 工具检查。下一步重点看 `waves` 的 62 场受击和 `hunter` 的 26 场受击。可用 `audit --rerun .offline/results/full/report.json` 重测上一轮的遗留案例。保留 `holdout` 组用于独立验证。两组旧日志已经能自动抽取场景参数，完整实机逐帧状态采集与开环回放仍未实现。
+当前全量回归为 364 项 Lua 断言和 5 组 Python 工具检查。两组旧日志已经能自动抽取场景参数，完整实机逐帧状态采集与开环回放仍未实现。
+
+### 战斗优化跟进
+
+战斗改动前的基线是本地提交 `b7cae4e`。复现命令见 [离线工具说明](tests/OFFLINE.md#单独评估战斗改动)。1,208 场综合对照中受击场景从 111 减至 37，常规清房平均用时减少 10.6%。不过 `cross` 第 1024 例、`waves` 第 1088 例仍从无伤变为受击，均为 0.75 移速，逐场门槛未通过。本机可直接打开 `.offline/results/combat-full/index.html` 选“新增退步”，或使用 `audit --rerun .offline/results/combat-full/report.json` 加上原版本参数。另关注慢速追踪和单场耗时回退。预留组和追加组的结果独立记录在 [验证记录](TEST_REPORT.md)。
 
 以下保留 1.1.0 原始交接记录。旧的 `compare` 仍默认以 1.0.0 为对照。
 

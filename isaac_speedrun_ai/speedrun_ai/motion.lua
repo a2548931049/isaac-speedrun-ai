@@ -82,11 +82,31 @@ local function accelerate(vx,vy,ax,ay,speed)
     return 0.62*vx+ax*impulse,0.62*vy+ay*impulse
 end
 
+-- Start turning before a straight retreat leaves no room to sidestep.
+local function wallCost(a,x,y,r)
+    local edge=min(x-a.x0-20,a.x0+(a.width-1)*40-20-x,
+        y-a.y0-20,a.y0+(a.size/a.width-1)*40-20-y)
+    return max(0,55+r-edge)
+end
+
+-- Under converging fire, keep room to turn at both the midpoint and
+-- the end of the plan. Cap the pull toward the middle in larger rooms.
+local function spaceCost(a,x,y,r,vx,vy)
+    local dx=x-(a.x0+20*(a.width-1))
+    local dy=y-(a.y0+20*(a.size/a.width-1))
+    local d2=min(180^2,dx*dx+dy*dy)
+    if not vx then return 0.018*d2+3*wallCost(a,x,y,r) end
+    return 0.012*d2+2*wallCost(a,x,y,r)+0.02*max(0,dx*vx+dy*vy)
+end
+
 -- A command is evaluated for up to 14 ticks. Only its first tick is ever
 -- executed. The next decision starts from the real position and velocity.
 local stops = Danger.times
 local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     local p,b = s.p,s.build
+    local surrounded=s.surrounded
+    local aimWeight=surrounded and 0.06 or 1
+    if surrounded then point=nil end
     -- Player.Velocity is sampled after friction. For a speed-1 player the
     -- observed cruise values were 4.36 velocity and 8.7 units per logic tick.
     -- Enemy and projectile velocities already use the full tick.
@@ -99,7 +119,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     if not resume and f and not point and f.fireAt==0 then
         local u,v=accelerate(vx,vy,ax,ay,b.moveSpeed)
         local launchX,launchY=0.54*vx+0.66*u,0.54*vy+0.66*v
-        loss=loss+1.6*Aim.shotCost(x,y,launchX/0.96,launchY/0.96,f,b)
+        loss=loss+aimWeight*1.6*Aim.shotCost(x,y,launchX/0.96,launchY/0.96,f,b)
     end
     -- A small footprint underestimate can predict a perfect slide along a
     -- rock when the engine has already stopped us. Unpin toward the centre.
@@ -111,10 +131,10 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         end
     end
     if resume then
-        x,y,vx,vy,t0=resume.x,resume.y,resume.vx,resume.vy,4
+        x,y,vx,vy,t0=resume.x,resume.y,resume.vx,resume.vy,stops[resume.stop]
         loss,hitWall=resume.loss,resume.wall
     end
-    for j=resume and 3 or 1,6 do
+    for j=resume and resume.stop+1 or 1,6 do
         local t=stops[j]
         local dt = t-t0
         local u,v=x+vx*0.728,y+vy*0.728
@@ -135,28 +155,34 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         if #s.steps[j]>0 then
             loss = loss + Danger.loss(s.steps[j],x,y,u,v)*(1.12-0.055*t)*(s.crossfire and 2.5 or 1)
         end
-        if loss > best + 110 then return loss end
+        if loss > best + 20 then return loss end
         x,y,t0 = u,v,t
         if j == 3 then
+            if surrounded then loss=loss+spaceCost(arena,x,y,p.r)
+            elseif s.volley then loss=loss+wallCost(arena,x,y,p.r) end
             if point then scoreAtMid = sqrt((x-point.x)^2+(y-point.y)^2)
             elseif f then scoreAtMid = Aim.cost(x,y,f,b,f.mid,vx,vy) end
         end
         if f and not point and t==f.fireAt then
-            loss=loss+Aim.shotCost(x,y,vx,vy,f,b)
+            loss=loss+aimWeight*Aim.shotCost(x,y,vx,vy,f,b)
         end
-        if save and j==2 then
+        if save and j==save.stop then
             save.x,save.y,save.vx,save.vy=x,y,vx,vy
             save.wall,save.loss=hitWall,loss
+            if save.stop==1 then return loss end
         end
     end
     -- Prefer a sidestep over outrunning a bullet straight into a dead end.
     -- The endpoint should still be safe if we stop there to fire.
-    if #s.steps[7]>0 then loss=loss+0.09*Danger.loss(s.steps[7],x,y,x,y) end
+    if #s.steps[7]>0 then loss=loss+(surrounded and 0.01 or 0.09)*Danger.loss(s.steps[7],x,y,x,y) end
     if point then
         loss = loss + scoreAtMid*0.76 + sqrt((x-point.x)^2+(y-point.y)^2)*1.23
     elseif f then
-        loss = loss + scoreAtMid*0.74 + Aim.cost(x,y,f,b,f.far,vx,vy)
-        if f.clear and not arena:line(x,y,f.x,f.y,b.spectral) then loss=loss+70 end
+        loss = loss + aimWeight*(scoreAtMid*0.74 + Aim.cost(x,y,f,b,f.far,vx,vy))
+        if surrounded then
+            loss=loss+spaceCost(arena,x,y,p.r,vx,vy)
+        elseif f.clear and not arena:line(x,y,f.x,f.y,b.spectral) then loss=loss+70 end
+        if loss>best+20 then return loss end
         if not b.melee then
             local sides = 0
             if not arena:free(x+25,y,radius) then sides=sides+1 end
@@ -166,6 +192,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
             loss = loss + sides*sides * (f.boss and 18 or 9)
         end
     end
+    if s.volley and not surrounded then loss=loss+2*wallCost(arena,x,y,p.r) end
     if hitWall and mem.stuck > 4 then loss=loss+75 end
     if mem.stuck>5 and (x-p.x)^2+(y-p.y)^2<20^2 then loss=loss+120 end
     if s.mom and not b.melee then
@@ -232,12 +259,64 @@ local function escapeChaser(s,a,m,cost)
     return selected
 end
 
+-- At the start of a chase near a wall, repeatedly switching between two
+-- distant waypoints can cancel all lateral speed. Choose an open side and
+-- curve into the long lane. Only do this while pursuit is the sole hazard.
+local function wallTurn(s,a,m,cost)
+    local p,h=s.p,s.hunter
+    if not h or s.fight or h.age>=32 or m.stuck>=2 or m.escape then return end
+    for _,z in ipairs(s.hazards) do if not z.hunter then return end end
+    local speed=s.build.moveSpeed
+    local turn=m.turn
+    if not turn or turn.last~=s.time-1 or turn.count~=#s.bombs then
+        if h.age>8 or h.d2<160^2 then return end
+        local best=-math.huge
+        turn=nil
+        for j=2,17,4 do
+            local nx,ny=directions[j][1],directions[j][2]
+            if not a:free(p.x-26*nx,p.y-26*ny,p.r) then
+                for sign=-1,1,2 do
+                    local tx,ty=-sign*ny,sign*nx
+                    local dist=0
+                    for step=10,220,10 do
+                        if not a:walkable(p.x,p.y,p.x+tx*step,p.y+ty*step,p.r,cost) then break end
+                        dist=step
+                    end
+                    if dist>speed*9 then
+                        local x,y=p.x+tx*(dist-14),p.y+ty*(dist-14)
+                        local length=min(330,36*speed)
+                        local score=(p.x-h.x)*tx+(p.y-h.y)*ty+dist*0.25
+                        if score>best and a:walkable(x,y,x+nx*length,y+ny*length,p.r,cost) then
+                            best=score
+                            turn={x=x,y=y,tx=tx,ty=ty,nx=nx,ny=ny,count=#s.bombs}
+                        end
+                    end
+                end
+            end
+        end
+        if not turn then return end
+        m.turn=turn
+    end
+    local remaining=(turn.x-p.x)*turn.tx+(turn.y-p.y)*turn.ty
+    local dx,dy=turn.tx,turn.ty
+    if remaining<speed*7 then
+        local angle=remaining>0 and 0.4 or 0
+        dx,dy=turn.nx*cos(angle)+turn.tx*sin(angle),turn.ny*cos(angle)+turn.ty*sin(angle)
+    end
+    local u,v=p.x+2*p.vx+3*speed*dx,p.y+2*p.vy+3*speed*dy
+    if not a:walkable(p.x,p.y,u,v,p.r,cost) then m.turn=nil return end
+    turn.last=s.time
+    return {mx=dx,my=dy,action="escape"}
+end
+
 function Motion.combat(s,arena,mem,cost,cfg)
+    local dash=wallTurn(s,arena,mem,cost)
+    if dash then return dash end
     Danger.prepare(s,mem,cfg)
     local f = Aim.select(s,arena,mem)
     local point = s.withdraw or escapeChaser(s,arena,mem,cost) or s.recovery or pickFiringPoint(s,arena,mem,f,cost)
     local best,mx,my = math.huge,0,0
-    local prefix={}
+    local prefix={stop=2}
     for i,dir in ipairs(directions) do
         local x,y=dir[1],dir[2]
         prefix.loss=nil
@@ -246,12 +325,35 @@ function Motion.combat(s,arena,mem,cost,cfg)
             loss=min(loss,evaluate(s,arena,mem,f,point,0,0,min(loss,best),nil,prefix))
             -- Reuse the first four ticks for braking and turning around a
             -- second wave. Prune once the shared prefix is already unsafe.
+            if (s.surrounded or s.volley and s.urgent) and loss>prefix.loss+17 then
+                local u,v=(x+y)*0.70710678,(y-x)*0.70710678
+                loss=min(loss,3+evaluate(s,arena,mem,f,point,-x,-y,min(loss,best),nil,prefix))
+                loss=min(loss,2+evaluate(s,arena,mem,f,point,u,v,min(loss,best),nil,prefix))
+                loss=min(loss,2+evaluate(s,arena,mem,f,point,-v,u,min(loss,best),nil,prefix))
+            end
             if s.crossfire and loss>prefix.loss+18 then
                 loss=min(loss,5+evaluate(s,arena,mem,f,point,y,-x,min(loss,best),nil,prefix))
                 loss=min(loss,5+evaluate(s,arena,mem,f,point,-y,x,min(loss,best),nil,prefix))
             end
         end
         if loss < best then best,mx,my = loss,dir[1],dir[2] end
+    end
+    -- The ordinary four-tick lead-in can already put us on a collision
+    -- course. Only expand earlier turns when all ordinary plans look bad.
+    if s.surrounded and best>350 then
+        prefix.stop=1
+        for _,dir in ipairs(directions) do
+            local x,y=dir[1],dir[2]
+            prefix.loss=nil
+            evaluate(s,arena,mem,f,point,x,y,best,prefix)
+            if prefix.loss and prefix.loss<best then
+                for j=2,#directions,2 do
+                    local d=directions[j]
+                    local loss=1+evaluate(s,arena,mem,f,point,d[1],d[2],best,nil,prefix)
+                    if loss<best then best,mx,my=loss,x,y end
+                end
+            end
+        end
     end
     -- Also test a small corrective input instead of constantly crossing
     -- a narrow line of fire at full speed.
@@ -337,7 +439,7 @@ function Motion.follow(s,arena,mem,goal,cfg,cost)
         Danger.prepare(s,mem,cfg)
         local point = {x=goal.wx,y=goal.wy}
         local best = evaluate(s,arena,mem,nil,point,mx,my,math.huge)
-        local prefix={}
+        local prefix={stop=2}
         for _,dir in ipairs(directions) do
             prefix.loss=nil
             local v = evaluate(s,arena,mem,nil,point,dir[1],dir[2],best,prefix)

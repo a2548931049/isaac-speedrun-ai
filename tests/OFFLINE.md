@@ -22,7 +22,7 @@
 
 | 命令或 `audit --suite` 参数 | 覆盖范围 |
 | --- | --- |
-| `quick`、`all`、`tools` | 137 项快测、350 项 Lua 回归加 5 组工具自检、只跑工具自检。工具自检使用冻结的发行包验证旧故障能复现 |
+| `quick`、`all`、`tools` | 137 项快测、364 项 Lua 回归加 5 组工具自检、只跑工具自检。工具自检使用冻结的发行包验证旧故障能复现 |
 | `smoke` | 17 场重点用例，含低速追踪、多波弹幕 1002、追兵 1017 和两个寻路问题 |
 | `routes` | 16 个入口、正反各 48 个错峰地刺、24 个资源绕路、64 个移动刺块 |
 | `cycle` | 960 场，四档移速 × 120 个起步时刻 × 两个方向，适用于原样本周期 |
@@ -48,6 +48,22 @@
 每个预设报告都在 `.offline/results/<组名>/`，临时场景为 `custom`，重跑为 `rerun`，逐帧为 `trace`。同组输出会更新。用 `--csv 目录` 指定独立目录。包含两版逐场 CSV、差异 `diff.csv`、机器可读的 `report.json` 和无需联网的 `index.html`。逐帧模式还生成双方的输入 CSV，建议配合 `--count 1`。重跑仅读取报告中的场景和编号，默认用当前的 audit 版本组合。若之前传了其他版本、样本或 `--legacy`，重跑时也需传入。
 
 默认最多 4 个独立 Lua 运行时并发。轨迹始终串行。基线按 Lua 源码、枚举、模拟器、校准数据、运行环境、用例清单和模型选项的哈希缓存，保留最近 12 份。`--fresh` 强制重算。无需额外 Python 依赖。
+
+## 单独评估战斗改动
+
+在仓库根目录固定战斗优化前的本地提交。若基线已存在，可直接从 `combat` 开始。综合组、预留组和追加组有各自的报告。出现新增受击时命令会返回 1，报告仍会生成。已有的同组报告会更新。
+
+```powershell
+New-Item -ItemType Directory -Force -Path .offline/baselines
+git archive --format=zip --output=.offline/baselines/b7cae4e.zip b7cae4e -- isaac_speedrun_ai
+.\Run-OfflineTests.cmd combat
+.\Run-OfflineTests.cmd audit .offline/baselines/b7cae4e.zip isaac_speedrun_ai --suite full --csv .offline/results/combat-full
+.\Run-OfflineTests.cmd audit .offline/baselines/b7cae4e.zip isaac_speedrun_ai --suite holdout --csv .offline/results/combat-holdout
+.\Run-OfflineTests.cmd audit .offline/baselines/b7cae4e.zip isaac_speedrun_ai --scenes cross waves curve after sidestep pursuit cover swarm shell --start 3001 --count 48 --csv .offline/results/combat-fresh
+.\Run-OfflineTests.cmd audit .offline/baselines/b7cae4e.zip isaac_speedrun_ai --rerun .offline/results/combat-full/report.json
+```
+
+常规清房统计在 `sidestep`、`pursuit`、`cover`、`swarm` 四组内合并逐场用时，再计算均值和 P95。命中率用四组总命中除以总发射。防守组有固定时限，不参与计算。受击场景数按 `damage > 0` 统计，每场只计一次。
 
 ## 样本与模拟边界
 
