@@ -373,6 +373,10 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
             end
             i=trial.prev[i]
         end
+        if needKeys>max(0,keys-reserve) or needBombs>bombs then
+            first,stand,needKeys,needBombs=a:affordable(trial.start,target,tree.cost,pass,
+                max(0,keys-reserve),bombs)
+        end
     end
     if (not first or needKeys+needBombs>0) and cfg.autoPocket and not m.usedFlight and not a.flying
         and player:GetCard(0)==Card.CARD_HANGED_MAN then
@@ -429,12 +433,13 @@ end
 -- Compare the time the player's footprint enters and leaves each tile
 -- with *that tile's* retracted interval. In a wave the last group can
 -- still be raised when the player needs to leave the starting square.
-local function fitsWave(s,room,before,reverse,first,last,after)
+local function fitsWave(s,room,before,reverse,first,last,after,forecast)
     local p,b=s.p,s.build
     local dx,dy=(reverse[first].x-before.x)/40,(reverse[first].y-before.y)/40
     local count=first-last+1
     if after.x~=before.x+40*(count+1)*dx or after.y~=before.y+40*(count+1)*dy then
         -- Turns require more braking room. Only use a shared safe window.
+        if forecast then return true end
         local minimum=math.ceil(40*(count+1)/b.moveSpeed)+10
         for j=first,last,-1 do
             local tile=room:GetGridEntity(reverse[j].i)
@@ -444,6 +449,7 @@ local function fitsWave(s,room,before,reverse,first,last,after)
     end
     local v=p.vx*dx+p.vy*dy
     local travel=(p.x-before.x)*dx+(p.y-before.y)*dy
+    if forecast then v,travel=0,0 end
     local tick=0
     local function reach(distance)
         while travel<distance and tick<240 do
@@ -462,21 +468,28 @@ local function fitsWave(s,room,before,reverse,first,last,after)
         if k>=2 then leave[k-1]=reach((k-1)*40+radius) end
     end
     leave[count]=reach(count*40+radius)
+    local earliest,latest
     for k=1,count do
         local tile=room:GetGridEntity(reverse[first-k+1].i)
         if not tile then return false end
         local left=tile:ToSpikes().Timeout
         local open=tile.State==1 and left-60 or left
-        if enter[k]<open+3 or leave[k]>open+56 then return false end
+        local lo,hi=open+3-enter[k],open+56-leave[k]
+        if forecast then
+            -- Each interval is shorter than half a cycle. There is at most
+            -- one periodic copy that can overlap the current intersection.
+            if earliest then
+                local shift=math.ceil((earliest-hi)/120)*120
+                lo,hi=max(earliest,lo+shift),min(latest,hi+shift)
+            end
+            if lo>hi then return false end
+            earliest,latest=lo,hi
+        elseif lo>0 or hi<0 then return false end
     end
     return true
 end
 
--- Find the first run of timed spikes along a route. Stage just outside it.
-local function timedCrossing(s,a,room,tree,m,goal)
-    if not a.hasTimed or not goal then return nil end
-    local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed")
-    local i=a:index(goal.x,goal.y)
+local function firstLane(a,trial,i)
     if not trial.dist[i] then return nil end
     local reverse={}
     while i do
@@ -490,8 +503,28 @@ local function timedCrossing(s,a,room,tree,m,goal)
         elseif first then break end
     end
     if not first or last <= 1 then return nil end
+    return reverse,first,last
+end
+
+-- Stage outside the first lane. If no departure can work in an entire
+-- cycle, try one different entrance before spending that cycle waiting.
+local function timedCrossing(s,a,room,tree,m,goal)
+    if not a.hasTimed or not goal then return nil end
+    local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed")
+    local i=a:index(goal.x,goal.y)
+    local reverse,first,last=firstLane(a,trial,i)
+    if not reverse then return nil end
     local before,after=reverse[first+1],reverse[last-1]
     if before then
+        if not fitsWave(s,room,before,reverse,first,last,after,true) then
+            local avoid=setmetatable({[reverse[first].i]=1000},{__index=tree.cost})
+            local alt=a:flood(s.p.x,s.p.y,avoid,"timed")
+            local cells,f,l=firstLane(a,alt,i)
+            if cells and cells[f+1] and fitsWave(s,room,cells[f+1],cells,f,l,cells[l-1],true) then
+                trial,reverse,first,last=alt,cells,f,l
+                before,after=cells[f+1],cells[l-1]
+            end
+        end
         local stage=goalAt("stageSpikes",before)
         local far=(s.p.x-before.x)^2+(s.p.y-before.y)^2>8^2 or s.p.vx^2+s.p.vy^2>0.7
         if far then return path(a,tree,s.p,stage) end

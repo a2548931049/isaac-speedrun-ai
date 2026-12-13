@@ -9,8 +9,8 @@ GROUPS = {
     "all": None,
     "quick": {10, 15, 40, 45, 75},
     "combat": {10, 15, 50, 80},
-    "navigation": {20, 40, 60, 70, 85},
-    "resources": {15, 45, 55, 65, 75, 80},
+    "navigation": {20, 40, 60, 70, 85, 86},
+    "resources": {15, 45, 55, 65, 75, 80, 86},
     "transitions": {85},
     "campaign": {30},
 }

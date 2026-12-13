@@ -115,6 +115,12 @@ function Arena:walkable(x, y, tx, ty, radius, cost, goal, risk)
     return true
 end
 
+local function tileCost(at,cost,removable)
+    local i=at.i
+    return (removable and removable[i] and removable[i].cost or cost and cost[i] or 0)
+        + (at.slow and 1.5 or 0) + (at.plate and 4 or 0) + (at.spikes and (at.timed and 2 or 14) or 0)
+end
+
 -- Small positive-weight grid. Requeue on improvement. A single flood builds
 -- paths to every pickup, firing position and door, including in L-shaped rooms.
 function Arena:flood(x, y, cost, risk, removable, reverse)
@@ -137,8 +143,7 @@ function Arena:flood(x, y, cost, risk, removable, reverse)
         local i = q[head]
         queued[i], head = nil, head + 1
         local at = self.cells[i]
-        local extra = (removable and removable[i] and removable[i].cost or cost and cost[i] or 0) + (at.slow and 1.5 or 0)
-            + (at.plate and 4 or 0) + (at.spikes and (at.timed and 2 or 14) or 0)
+        local extra = tileCost(at,cost,removable)
         if (i == start or not at.trap) and (i == start or extra < 1000) then
             local base = dist[i] + 1 + (i == start and 0 or extra)
             for _, step in ipairs(self.dirs) do
@@ -159,6 +164,52 @@ function Arena:flood(x, y, cost, risk, removable, reverse)
         end
     end
     return {start=start, prev=prev, dist=dist, cost=cost, risk=risk}
+end
+
+-- Only called when the cheapest hypothetical path exceeds the budget.
+-- A dearer arrival at the same cell is still useful if it saves a key or a bomb.
+function Arena:affordable(start,target,cost,pass,keys,bombs)
+    local root={i=start,d=0,k=0,b=0}
+    local queue,front,head,best={root},{[start]={root}},1,nil
+    local function retain(i,d,k,b)
+        local list=front[i] or {}
+        for _,v in ipairs(list) do
+            if v.d<=d and v.k<=k and v.b<=b then return false end
+        end
+        for n=#list,1,-1 do
+            local v=list[n]
+            if d<=v.d and k<=v.k and b<=v.b then
+                v.skip=true
+                table.remove(list,n)
+            end
+        end
+        front[i]=list
+        return true
+    end
+    while head<=#queue do
+        local v=queue[head]
+        head=head+1
+        local cell=self.cells[v.i]
+        local extra=v.i==start and 0 or tileCost(cell,cost,pass)
+        if not v.skip and extra<1000 and (v.i==start or not cell.trap) then
+            for _,step in ipairs(self.dirs) do
+                local j=v.i+step
+                local c,op=self.cells[j],pass[j]
+                if c and (not c.blocked or op) and not c.spikes and abs(c.x-cell.x)<=41 then
+                    local k=v.k+(op and op.kind=="unlock" and 1 or 0)
+                    local b=v.b+(op and op.kind=="bomb" and 1 or 0)
+                    local d=v.d+1+extra
+                    if cost.flow and cost.flow[j]==-step then d=d+cost.against end
+                    if k<=keys and b<=bombs and (not best or d<best.d) and retain(j,d,k,b) then
+                        local nextStep={i=j,d=d,k=k,b=b,first=v.first or op,stand=v.stand or (op and cell)}
+                        front[j][#front[j]+1]=nextStep
+                        if j==target then best=nextStep else queue[#queue+1]=nextStep end
+                    end
+                end
+            end
+        end
+    end
+    if best then return best.first,best.stand,best.k,best.b end
 end
 
 -- Walk backward from the goal and choose the furthest visible waypoint.

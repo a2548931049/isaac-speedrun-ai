@@ -1,4 +1,4 @@
-# Isaac Speedrun AI 1.1.0 算法交接
+# Isaac Speedrun AI 1.1.1 候选版算法交接
 
 更新于 2026-12-13。目标是普通单人主线速通，从第一层接管到当前存档能到达的结局。用户最关心清房速度、卡墙折返和道具资源决策。
 
@@ -6,7 +6,9 @@
 
 Git 标签 `v1.1.0` 保存了原始发行基线。优先运行 `.\Run-OfflineTests.cmd audit`。该命令对比 1.1.0 ZIP 与当前源码，默认只拦截新增退步。用 `audit --suite routes --gate strict` 检查 200 个导航场景，用 `audit --suite full` 检查 1,208 个跨模块场景。可在 [离线工具说明](tests/OFFLINE.md) 查看采样校验、复现、缓存、门槛和报告位置。
 
-1.1.0 有两个新增的离线反例。用 `audit --scenes spikes-back --start 13 --count 1 --trace` 重现第 209 帧碰刺，用 `audit --scenes budget --start 2 --count 1 --trace` 重现持有一把钥匙时等待 600 帧。两组都使用合成场景。近门返回的实机复测仍待完成。
+1.1.1 候选版已修复两个离线反例。用 `audit --scenes spikes-back --start 13 --count 1 --trace` 对照基线第 209 帧碰刺和候选版第 111 帧抵达。用 `audit --scenes budget --start 2 --count 1 --trace` 对照一把钥匙时基线等待 600 帧和候选版第 91 帧抵达。两版在两例中都从第 4 帧开始分歧。入口近门仍待实机复测。
+
+当前全量回归为 350 项 Lua 断言和 5 组 Python 工具检查。下一步重点看 `waves` 的 62 场受击和 `hunter` 的 26 场受击。可用 `audit --rerun .offline/results/full/report.json` 重测上一轮的遗留案例。保留 `holdout` 组用于独立验证。两组旧日志已经能自动抽取场景参数，完整实机逐帧状态采集与开环回放仍未实现。
 
 以下保留 1.1.0 原始交接记录。旧的 `compare` 仍默认以 1.0.0 为对照。
 

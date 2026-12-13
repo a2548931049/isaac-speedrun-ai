@@ -3,7 +3,7 @@
     <name>Isaac Speedrun AI</name>
     <directory>isaac_speedrun_ai</directory>
     <description>Autonomous single-player runs in Repentance. F7 or F8 toggles control. F6 shows route, tactics and item advice. Uses regular in-game inputs.</description>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <visibility>Private</visibility>
     <tag id="Lua"/>
     <tag id="Gameplay"/>
