@@ -6,7 +6,7 @@
 
 1. 双击 [Run-OfflineAudit.cmd](../Run-OfflineAudit.cmd)，或运行 `.\Run-OfflineTests.cmd audit`。打开 `.offline/results/smoke/index.html`，按场景或移速看退步。两份代码的 Lua 指纹一致时，只能验证结果是否可重复。
 2. 在报告的“逐场复现”里点“复制命令”，粘贴到项目 PowerShell。单场轨迹保存在 `.offline/results/trace/index.html`。拖动进度可看两版的位置、目标和首次分歧。数字是用例序号。
-3. 修改后用 `--rerun` 快速重测上一批未通过、受击、回退或变慢的用例。再跑原组，避免漏掉新退步。交付前跑 `all` 和 `audit --suite full`。改变地图规划时另跑 `routes` 和 `cycle`。
+3. 修改后用 `--rerun` 快速重测上一批未通过、受击、回退或变慢达到门槛的用例。再跑原组，避免漏掉新退步。交付前跑 `all` 和 `audit --suite full`。改变地图规划时另跑 `routes`、`cycle` 和 `explore`。
 
 ```powershell
 .\Run-OfflineTests.cmd quick
@@ -16,22 +16,91 @@
 .\Run-OfflineTests.cmd audit --rerun .offline/results/smoke/report.json
 .\Run-OfflineTests.cmd audit --suite routes --gate strict
 .\Run-OfflineTests.cmd audit --suite cycle --gate strict
+.\Run-OfflineTests.cmd audit --suite explore --gate strict
 .\Run-OfflineTests.cmd audit --suite full
 .\Run-OfflineTests.cmd all
 ```
 
 | 命令或 `audit --suite` 参数 | 覆盖范围 |
 | --- | --- |
-| `quick`、`all`、`tools` | 137 项快测、364 项 Lua 回归加 5 组工具自检、只跑工具自检。工具自检使用冻结的发行包验证旧故障能复现 |
+| `quick`、`all`、`tools` | 228 项快测、全量回归、只跑主项目工具自检。全量包含 AI 的 Lua 断言和 Python 检查、IsaacProbe 的脚本测试与 Lua 模拟 |
+| `items` | 1.1.12 对工作区批量比较道具。加 `--logs .offline/runs/full` 导入历史属性和新版决策，`--item 397` 只看牵引光束。[输入、运行及报告](../docs/item-lab.md) |
+| `audit --suite lab` | 默认比较 1.1.12 和工作区。4,006 场包含原有 3,550 场和新增的 456 段追踪、跳跃、撤离、清障和爆炸。用 `.\Run-ItemLab.cmd audit` 一次做估值和回归 |
+| `audit --suite escape` | 按顺序测试 `cohort` 48、`evac` 96、`chase` 72、`blocked` 96、`arc` 96、`fuse` 48 段。单跑时显式传入两版路径，避免使用 1.1.0 默认基线。老的 `hunter` 144 段仍在 `full` 内 |
+| `audit --suite loadouts` | 480 场。96 次选择、96 场配装战斗、64 次惯性拾取、144 次先购物再战斗、32 次结局宝箱、48 段金星魅惑 |
+| `audit --scenes sky --count 48` | 光柱预警敏感性测试。命中帧由模拟器设定，重点看无伤和接触帧 |
+| `transitions` | 100 项入口、地刺、持续弹幕和结局宝箱回归，含 16 项需要先打掉通道中间的大便再穿过两排定时刺的模拟 |
 | `smoke` | 17 场重点用例，含低速追踪、多波弹幕 1002、追兵 1017 和两个寻路问题 |
 | `routes` | 16 个入口、正反各 48 个错峰地刺、24 个资源绕路、64 个移动刺块 |
 | `cycle` | 960 场，四档移速 × 120 个起步时刻 × 两个方向，适用于原样本周期 |
+| `explore` | 472 场探索测试，独立于原来的综合组。包括 296 场地刺变体、56 组加钥匙对照、48 场三通道计时和 72 场配装对照 |
+| `bosses` | 312 个短段。双子追击 132 场、二代肉山激光 48 场、跳跃落地 36 场，另有 `GZA0 BMWS` 的双子转向 96 场 |
+| `windows` | 252 个攻击时机用例，含眼球激光 144 场、落地后恢复命中 72 场、长跳召唤接触 36 场。详见[结合方案](../docs/probe-workflow.md) |
+| `mechanics` | 370 场。大爆眼 54 段、滚动怪 24 间、石块间固定射手 24 间、首领冲刺 36 段、持续弹幕出门 232 场。独立于 `full`，可用 `--scenes bloat`、`guts`、`alcove`、`charge` 或 `curtain` 分别复测 |
+| `--scenes reinforcements --count 36` | 1.1.3 新增的长跳召唤接触测试。需单独运行，未并入 `bosses` 和 `full` |
 | `full` | 1,208 场，包含 routes、144 个追踪场景及 9 组战斗和残弹场景，各 96 场（1001–1096）。不含其余起步时刻 |
 | `holdout` | 216 场预留验证，9 组各 24 场（2001–2024）。避免用这些序号反复调参 |
 
+### 机制对照
+
+```powershell
+.\Run-OfflineTests.cmd audit dist/IsaacSpeedrunAI-1.1.4.zip dist/IsaacSpeedrunAI-1.1.8.zip --suite mechanics --gate strict
+```
+
+[模拟](bench/mechanics.lua)直接调用两版控制器。大爆眼每组三档移速、两侧起点和三档初始惯性。前两组各观察 27 帧，激光从第 11 帧起检查。跳落组观察 34 帧，第 29 帧检查接触，次帧检查扩大的水坑。每段最多计一次碰撞。首领始终存活，发射机会、首领击杀耗时和整局无伤率分开看。
+
+滚动怪使用 `FSVV 37PN` 测试房记录的半圈坐标，另一半旋转 180 度，按四个敌人、两个入口、六种起始相位及两套伤害和射击间隔测试。控制器只接收当帧的 NPC 观测。模拟按普通单发泪弹、简化石头碰撞与固定巡回轨道判定，未还原道具组合或受击偏航。双方逐场 CSV 的 `peakDry` 为最长未命中帧数，超时上限 1,300 帧。
+
+`alcove` 在 `1.347` 中间两只射手都存活的状态起步，改变朝向、位置、移速和出弹相位，570 帧超时。`charge` 将一次实测的向下冲刺绕房间中心旋转到四个方向，组合三档移速与三种横向惯性，16 帧内检查接触。被模拟的动作、控制台观测和自然局的差异见[机制复盘](../docs/mechanics-115.md)。
+
+## 主动寻找反例
+
+在项目根目录运行下列命令。每个编号固定一份输入，单独运行、并行或重跑都使用同一份变换。编号不对应游戏种子。
+
+```powershell
+.\Run-OfflineTests.cmd audit --suite explore --gate strict
+.\Run-OfflineTests.cmd compare --scenes spike-lab --start 177 --count 1 --trace
+.\Run-OfflineTests.cmd audit --scenes key-lab --start 1 --count 1 --trace
+.\Run-OfflineTests.cmd audit --scenes lanes --count 48 --slow 1
+.\Run-OfflineTests.cmd audit --scenes gear --count 72
+```
+
+| 场景与编号 | 输入与判据 |
+| --- | --- |
+| `spike-lab` 1–136 | 同一房间移速 0.65 至 2.00，步长 0.01 |
+| 137–168 | 原图、水平、垂直和双轴翻转。地形、地刺相位与门位置一起变换，再分别交换起终点 |
+| 169–232 | 用编号生成可复现的伪随机选择，每图只增减一块岩石。报告的 `mutation` 含原图格号 |
+| 233–296 | 改动安全时长、抬起时长、起步相位和角色半径。接触距离随半径变化，计时参数只给模拟器 |
+| `key-lab` 1–56 | 每个版本单独跑相同房间的 0→1 或 1→2 把钥匙。原本可过、加钥匙后失败记为 `keyViolation`。控制组结果见 `referenceClear`，轨迹只画加钥匙后的尝试 |
+| `lanes` 1–48 | 三条平行通道错开 40 帧。记录通过位置 `lane`、等待帧 `wait`、通行总帧和首次碰刺 |
+| `gear` 1–72 | 每三个编号在相同追兵或混战布置下依次使用基础属性、7 帧攻击间隔、7 点伤害。只模拟普通泪弹与属性差异 |
+
+### 复查实机首领战
+
+1.1.3 的长跳召唤用例取自提速首测的第 12023–12056 帧。接触点取死亡弹幕附近的估计位置。每场只测 34 帧，须另测随后是否能恢复输出。瞄准参数的本地复现流程见[怪物训练方案](../docs/monster-training.md)。
+
+```powershell
+.\Run-OfflineTests.cmd audit dist/IsaacSpeedrunAI-1.1.2.zip dist/IsaacSpeedrunAI-1.1.3.zip --scenes reinforcements --count 36 --gate strict
+```
+
+以下三组沿用 1.1.2 时的短段编号。
+
+```powershell
+.\Run-OfflineTests.cmd audit dist/IsaacSpeedrunAI-1.1.1.zip dist/IsaacSpeedrunAI-1.1.2.zip --suite bosses --gate strict
+.\Run-OfflineTests.cmd compare dist/IsaacSpeedrunAI-1.1.1.zip isaac_speedrun_ai --scenes gemini --start 47 --count 1 --trace
+.\Run-OfflineTests.cmd compare dist/IsaacSpeedrunAI-1.1.1.zip isaac_speedrun_ai --scenes monstro2 --start 21 --count 1 --trace
+.\Run-OfflineTests.cmd compare dist/IsaacSpeedrunAI-1.1.1.zip isaac_speedrun_ai --scenes landing --start 17 --count 1 --trace
+```
+
+这三组只测短时间内有没有接触危险。运行到固定时限即通过，重点看无伤，严格门槛会拦截受击。发射数只记录模拟出手，不计算命中和击杀。原始局存档与完整日志均不需要。见 [短段模拟](bench/cgwc.lua)。
+
+- `gemini` 从贴墙位置出发，使用样本位移计算每段速度，追击方向随模拟位置更新。改变镜像、冷却和敌人体积。
+- `monstro2` 取两组起点，13 或 17 帧后出现持续 32 帧的横向光束，改变镜像和移速。按光束出现时角色已经占据的位置判断首次接触。
+- `landing` 插值第一次复测的第 11766–11781 帧，改变起点、镜像和移速。只在落地时判定接触。
+
 ## 对照与门槛
 
-`audit` 默认比较 1.1.0 ZIP 和工作目录，每次重算待测版本。旧命令 `compare` 仍然从 1.0.0 开始，默认不缓存、不阻断。两者都能在参数前传入两个本地 ZIP 或 Mod 目录，自定义场景默认从 1 开始、每组 24 场。测试会运行其中的 Lua，仅使用自己信任的文件。
+除 `--suite lab` 使用 1.1.12 外，`audit` 默认比较 1.1.0 ZIP 和工作目录，每次重算待测版本。`compare` 也对 `lab` 使用 1.1.12，其他场景从 1.0.0 开始，默认不缓存、不阻断。两者都能在参数前传入两个本地 ZIP 或 Mod 目录，自定义场景默认从 1 开始、每组 24 场。测试会运行其中的 Lua，仅使用自己信任的文件。
 
 ```powershell
 .\Run-OfflineTests.cmd compare dist/IsaacSpeedrunAI-1.0.0.zip dist/IsaacSpeedrunAI-1.1.0.zip --scenes waves pursuit --start 1001 --count 96 --csv .offline/results/history
@@ -40,12 +109,17 @@
 .\Run-OfflineTests.cmd audit --help
 ```
 
-- `--gate regressions` 是 audit 默认值。任一配对出现新增失败、超时、更多受击或更多折返帧，命令返回 1。旧问题继续列出。
+- `--gate regressions` 是 audit 默认值。任一配对出现新增失败、超时、更多受击、更多折返帧或新出现的加钥匙失效，命令返回 1。旧问题继续列出。
 - `--gate strict` 还要求待测的每一场都通过且无伤。适合导航专项。防守场景存活到时限即可算通过，必须另看无伤。
 - `--gate performance` 还拦截两版都通过且变慢至少 15 帧的场次，可用 `--slow N` 调整。慢场次按帧差排序。`--gate off` 只观察。参数错误或运行失败也会返回非零，需检查输出。
 - P95 取排序后第 ⌈0.95 × 场数⌉ 项。均值、P95 均包含超时。ms/tick 包含框架开销，受并行负载影响，测耗时宜用 `--jobs 1 --fresh`。模拟帧无法换算成实机 FPS。
 
-每个预设报告都在 `.offline/results/<组名>/`，临时场景为 `custom`，重跑为 `rerun`，逐帧为 `trace`。同组输出会更新。用 `--csv 目录` 指定独立目录。包含两版逐场 CSV、差异 `diff.csv`、机器可读的 `report.json` 和无需联网的 `index.html`。逐帧模式还生成双方的输入 CSV，建议配合 `--count 1`。重跑仅读取报告中的场景和编号，默认用当前的 audit 版本组合。若之前传了其他版本、样本或 `--legacy`，重跑时也需传入。
+双版本 `compare` 默认写入 `.offline/results/compare/`。`audit` 的预设报告在 `.offline/results/<组名>/`，临时场景为 `custom`，重跑为 `rerun`，两种命令的逐帧输出均为 `trace`。同组输出会更新。用 `--csv 目录` 指定独立目录。包含两版逐场 CSV、差异 `diff.csv`、机器可读的 `report.json` 和无需联网的 `index.html`。逐帧模式还生成双方的输入 CSV，建议配合 `--count 1`。重跑仅读取报告中的场景和编号，默认用当前的 audit 版本组合。若之前传了其他版本、样本或 `--legacy`，重跑时也需传入。
+
+控制台分列新增失败、新增受伤和耗时退步，每类最多展示 5 个例子。报告中的每一行都有复现命令。场景成绩可按移速、房型和装备分组。JSON 的 `groups` 保留场景及移速统计，`categories` 提供房型和装备统计，`totals` 统计全部配对。
+
+- `newFailure` 表示通过转失败，`newDamage` 表示零受击转为受击。`lost` 还包括原先无伤通过、现在无伤超时的情况。受击从 1 次变成 2 次也触发退步门槛。
+- 快、慢、平只统计双方均通过的场次。“所有变慢”按帧差降序排列，包含仅慢 1 帧的用例。`--slow` 只改变标记和性能门槛。
 
 默认最多 4 个独立 Lua 运行时并发。轨迹始终串行。基线按 Lua 源码、枚举、模拟器、校准数据、运行环境、用例清单和模型选项的哈希缓存，保留最近 12 份。`--fresh` 强制重算。无需额外 Python 依赖。
 
@@ -71,11 +145,13 @@ git archive --format=zip --output=.offline/baselines/b7cae4e.zip b7cae4e -- isaa
 .\Run-OfflineTests.cmd samples
 .\Run-OfflineTests.cmd samples --spikes-log tests/fixtures/60SN-M19Z-spikes.txt --exit-log tests/fixtures/60SN-M19Z-exit.txt
 .\Run-OfflineTests.cmd report tests/fixtures/60SN-M19Z-exit.txt --json
+.\Run-OfflineTests.cmd report
+.\Run-OfflineTests.cmd report --at 1879
 ```
 
 `samples` 校验两种受支持的片段。可以给 `audit` 或 `compare` 传相同的日志选项。报告只使用抽取的字段，复现命令会包含自定义输入的路径。分享前检查路径。普通运行日志仍用 `report`，默认关闭的日志开关及采样频率见 [README](../README.md#本地复盘)。
 
-- 入口验证交易房返回、采样位置、入口格和 replan 事件。场景模拟 15×9 房间，离开 90 单位解除保护。该阈值没有经过近门实机复测。
+- 入口验证交易房返回、采样位置、入口格和 replan 事件。场景模拟 15×9 房间，离开 90 单位解除保护。实机已观察到一次近门返回成功，精确阈值仍未知。
 - 地刺使用 1.953 房间的 12 个格子，按房间帧推断收起、升起各自时长及相位，再逐格验证全部观测。需要同次进房内间隔不超过 30 帧的两种状态切换。房间几何仍由测试定义，正反方向只交换出生门与目标门。前 48 个编号保留原来的十帧采样，49–480 补齐其余偏移。碰刺按首次接触记 1，折返数为选择返回动作的帧数。
 - 资源绕路中，连续两把锁和单石头通道竞争。每组三例依次持有 0、1、2 把钥匙，均有一枚炸弹。四档速度、上下镜像各测一遍。只在角色实际到达范围时支付资源，简化了开锁与破障动画。
 - 逐帧模式展示合成场景的闭环模拟。对照动作、目标及按键找出首次分歧，之后两版位置可不同。旧日志每 90 帧一次的采样不足以恢复实机逐帧输入，也不能凭游戏种子生成完整楼层。

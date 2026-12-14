@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isaac Speedrun AI · 道具实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px clamp(14px,4vw,64px);max-width:1520px;background:#f4f5f2;color:#1b302d;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+h1{margin:4px 0 12px;font-size:32px}p,small{color:#51635f}p{margin:7px 0 18px}small{display:block}
+header{border-top:4px solid #1c6357;padding-top:16px}main{background:white;border-radius:12px;border:1px solid #d9e0dd}
+nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px}footer span{margin-right:auto}
+select,input,button{font:inherit;background:white;border:1px solid #c4cfca;padding:6px 10px;border-radius:6px;color:inherit}
+input{flex:1;min-width:190px}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:18px}
+.metrics div{background:#e3ece7;padding:12px 16px;border-radius:10px;font-size:13px}
+strong{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;max-height:63vh}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+th,td{padding:10px 14px;border-bottom:1px solid #edf0ee;white-space:nowrap}th{position:sticky;top:0;background:#244840;color:white}
+tr:hover{background:#f5f9f6}td:first-child{font-weight:bold}.good{color:#16734c}.fail{color:#ac3123}.change{color:#92580e}
+summary{cursor:pointer}pre{font-size:12px;max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<header>ISAAC SPEEDRUN AI　 /　 OFFLINE LAB
+<h1>道具取舍对照</h1><p id="versions"></p></header>
+<section class="metrics" id="metrics"></section>
+<main>
+<nav><select id="group" aria-label="来源"></select><select id="status" aria-label="结果"></select>
+<input id="search" type="search" placeholder="搜索编号、场景、道具或理由" aria-label="搜索">
+<button id="clear">全部结果</button></nav>
+<div class="scroll"><table><thead><tr><th>结果</th><th>道具 / 输入</th><th>场景</th><th>旧版可选性 / 分数</th><th>新版可选性 / 分数</th><th>预期或记录</th></tr></thead><tbody></tbody></table></div>
+<footer><span id="count"></span><button id="prev">上一页</button><button id="next">下一页</button></footer>
+</main>
+<p>只有策略检查有预设答案。组合扫描使用构造的道具属性。属性试算只沿用旧日志的楼层、伤害和射击间隔。实录道具试算把新记录的道具放入不同的模拟背包。实录回放重算单件道具的可选性，最终选择和实际入包还受预算、互斥与移动影响。净帧为启发式估计，正值代表预计节省时间。</p>
+<script>
+const data=/*RESULTS*/;
+const get=id=>document.getElementById(id), stats=data.summary;
+function node(parent,tag,value,cls=""){
+  const el=document.createElement(tag);el.className=cls;el.textContent=value;parent.append(el);return el;
+}
+get("versions").textContent=data.versions.map(v=>v.name+" · "+v.hash.slice(0,10)).join("   →   ");
+for(const [label,value] of [["候选道具种类",stats.items],["成对输入",stats.rows],["旧版 → 新版通过",stats.before+" → "+stats.after+" / "+stats.checks],["新增退步",stats.status["退步"]||0],["改变可选性的道具",stats.changed_ids.length]]){
+  node(node(get("metrics"),"div",label),"strong",value);
+}
+const order=["退步","未过","修复","取舍变化","估值变化","不变"];
+const rows=data.cases.sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status));
+const filters=[["group","全部来源",Object.keys(stats.groups)],["status","全部结果",order.filter(k=>stats.status[k])]];
+for(const [id,title,values] of filters){
+  get(id).add(new Option(title,""));
+  for(const v of values)get(id).add(new Option(v,v));
+}
+const labels={higher:"比对照高",lower:"比对照低",take:"应可选",skip:"应跳过"};
+const value=r=>(r.eligible?"可选":"跳过")+" · "+(r.score??"—");
+let page=0;
+function render(){
+  const q=get("search").value.trim().toLowerCase();
+  const matches=rows.filter(r=>filters.every(([id])=>!get(id).value||get(id).value===r[id]) &&
+    (/^\d+$/.test(q)?r.id===Number(q):[r.name,r.label,r.new.reason,r.old.reason].join(" ").toLowerCase().includes(q)));
+  const body=document.querySelector("tbody");body.replaceChildren();
+  for(const r of matches.slice(60*page,60*(page+1))){
+    const tr=node(body,"tr","");
+    node(tr,"td",r.status,["退步","未过"].includes(r.status)?"fail":r.status==="修复"?"good":r.status==="不变"?"":"change");
+    const d=node(node(tr,"td",""),"details","");node(d,"summary",r.id+" · "+r.name);
+    node(d,"pre",JSON.stringify(r.inputs,null,2));
+    node(node(tr,"td",r.label),"small",r.group+" · 第 "+r.stage+" 层 · 价格 "+r.price);
+    for(const v of [r.old,r.new]){
+      let note=v.reason;
+      if(v.net!=null)note+=" · 净帧 "+v.net;
+      if(v.control!=null)note+=" · 对照 "+v.control;
+      node(node(tr,"td",value(v)),"small",note);
+    }
+    node(tr,"td",labels[r.rule]||(r.observed?value({eligible:r.observed[0],score:r.observed[1]}):"—"));
+  }
+  get("count").textContent=matches.length+" 条结果　"+(page+1)+" / "+Math.max(1,Math.ceil(matches.length/60))+" 页";
+  get("prev").disabled=!page;get("next").disabled=60*(page+1)>=matches.length;
+  document.querySelector(".scroll").scrollTop=0;
+}
+for(const id of ["search","status","group"])get(id).oninput=()=>{page=0;render()};
+get("prev").onclick=()=>{page--;render()};get("next").onclick=()=>{page++;render()};
+get("clear").onclick=()=>{for(const id of ["group","status","search"])get(id).value="";page=0;render()};
+render();
+</script>
+</html>

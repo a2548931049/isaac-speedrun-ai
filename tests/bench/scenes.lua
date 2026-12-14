@@ -18,7 +18,7 @@ end
 
 local free,step=movement.free,movement.step
 
-return function(scene,seed,trace,legacy)
+local function simulate(scene,seed,trace,legacy,gear,volley,shopper)
     if scene=="entrance" then
         local speed=({0.65,1,1.3,2})[1+(seed-1)//4%4]
         local mode=(seed-1)%4
@@ -58,9 +58,22 @@ return function(scene,seed,trace,legacy)
         rng=(rng*48271)%2147483647
         return rng/2147483647
     end
-    local ai,p,r,l=Pilot.new(cfg),fakePlayer(),fakeRoom(),fakeLevel()
+    local ai,p,r,l=Pilot.new(cfg),shopper or fakePlayer(),fakeRoom(),fakeLevel()
     world.p,world.room,world.level,world.paused,world.time=p,r,l,false,0
     local foes,bullets,tears,nextId={},{},{},100
+    if gear==1 then p.MaxFireDelay=6 end
+    if gear==2 then p.Damage=7 end
+    -- Factorial comparison. Keep the opponent, phase and geometry fixed.
+    -- Approximate eye spacing and beam tracking independently of Build.read.
+    local two,focus=volley and volley%2==1,volley and volley>=2
+    if two then p.items[CollectibleType.COLLECTIBLE_20_20],p.Damage=true,2.8 end
+    if focus then
+        p.items[CollectibleType.COLLECTIBLE_TRACTOR_BEAM]=true
+        p.MaxFireDelay,p.ShotSpeed=30/(30/11+1)-1,1.16
+    end
+    if shopper then
+        two,focus=p.items[CollectibleType.COLLECTIBLE_20_20],p.items[CollectibleType.COLLECTIBLE_TRACTOR_BEAM]
+    end
     local inv,damage,shots,hits=0,0,0,0
     p.GetDamageCooldown=function() return inv end
     local function entity(t,x,y,size)
@@ -98,10 +111,11 @@ return function(scene,seed,trace,legacy)
     local speed=({0.75,1,1.25,1.55})[1+seed%4]
     local side=seed%2==0 and 1 or -1
     p.MoveSpeed=speed
-    p.FireDelay=seed%10
+    p.FireDelay=seed%p.MaxFireDelay
     r.clear,r.blocks=false,{}
     local limit,defend=400,false
     local phase=rand()*2*pi
+    local dirX,dirY=0,0
     if scene=="cross" or scene=="curve" or scene=="waves" then
         defend=true
         limit=scene=="waves" and 74 or 32
@@ -144,6 +158,26 @@ return function(scene,seed,trace,legacy)
         for j=1,7 do if j~=gap then rock(7,j) end end
         if gap>4 then rock(5,2) else rock(5,6) end
         foe(E.ENTITY_HORF,480,165+rand()*230,14)
+    elseif scene=="alcove" then
+        -- 2SHV F7JA, 1.347 after the outer pair dies. There is a short
+        -- path through the shooters and a safe one around the rocks.
+        r.h,limit=16,570
+        function r:IsPositionInRoom(v) return v.X>40 and v.X<600 and v.Y>120 and v.Y<720 end
+        p.Position=Vector(320+side*62,(seed-1)//2%2==0 and 403 or 397)
+        for _,row in ipairs({5,6,8,9}) do
+            rock(6,row)
+            rock(8,row)
+            if row==6 or row==8 then rock(5,row) rock(9,row) end
+        end
+        for _,row in ipairs({1,2,3,12,13,14}) do
+            local x=row<=3 and 4-row or row-11
+            rock(x,row)
+            rock(14-x,row)
+        end
+        for _,y in ipairs({360,440}) do
+            local h=foe(E.ENTITY_HORF,320,y,10)
+            if (seed-1)//4%2==1 then h.rate,h.offset=45,seed*3+y end
+        end
     elseif scene=="shell" then
         -- A single covered enemy, observed on floor 3 of 9MG0 STXY.
         -- It waits for a clear lane and closes again after a short window.
@@ -204,11 +238,12 @@ return function(scene,seed,trace,legacy)
               c.target and c.target.hp or 0,damage))
         end
         local sx,sy=c.sx or 0,c.sy or 0
+        if focus and (sx~=0 or sy~=0) then dirX,dirY=sx,sy end
         local v=p.Velocity
         step(p,c,r,legacy)
         if not defend and (sx~=0 or sy~=0) and p.FireDelay<=0 then
             p.FireDelay=p.MaxFireDelay+1
-            shots=shots+1
+            shots=shots+(two and 2 or 1)
             local driftX,driftY=0.42*v.X,0.42*v.Y
             if not legacy then
                 -- Fit to velocity samples at cooldown reset and the preceding tick.
@@ -216,7 +251,10 @@ return function(scene,seed,trace,legacy)
                 if sx*driftX<0 then driftX=0 end
                 if sy*driftY<0 then driftY=0 end
             end
-            tears[#tears+1]={x=x,y=y,dx=10*sx+driftX,dy=10*sy+driftY,life=25}
+            for eye=1,(two and 2 or 1) do
+                local offset=two and not focus and (eye==1 and 5 or -5) or 0
+                tears[#tears+1]={x=x-sy*offset,y=y+sx*offset,dx=10*sx+driftX,dy=10*sy+driftY,life=25}
+            end
         end
         p.FireDelay=max(0,p.FireDelay-1)
         local dx,dy=p.Position.X-x,p.Position.Y-y
@@ -235,6 +273,13 @@ return function(scene,seed,trace,legacy)
         end
         for i=#tears,1,-1 do
             local b=tears[i]
+            if focus then
+                -- A direction change repositions the stream. Do not award
+                -- hits on a fictitious chord between the old and new axes.
+                local d=10*p.ShotSpeed*(25-b.life)
+                b.x,b.y=x+dirX*d,y+dirY*d
+                b.dx,b.dy=dx+dirX*10*p.ShotSpeed,dy+dirY*10*p.ShotSpeed
+            end
             b.life=b.life-1
             local remove=not free(r,b.x+b.dx,b.y+b.dy,2)
             if not remove then
@@ -262,4 +307,71 @@ return function(scene,seed,trace,legacy)
         elseif not defend and #foes==0 then return result(t,true) end
     end
     return result(limit,defend)
+end
+
+local explore=dofile(TEST_ROOT.."/bench/explore.lua")
+local cgwc=dofile(TEST_ROOT.."/bench/cgwc.lua")
+local eye=dofile(TEST_ROOT.."/bench/eye.lua")
+local mechanics=dofile(TEST_ROOT.."/bench/mechanics.lua")
+local charge=dofile(TEST_ROOT.."/bench/charge.lua")
+local choice=dofile(TEST_ROOT.."/bench/choice.lua")
+local coast=dofile(TEST_ROOT.."/bench/coast.lua")
+local bundle=dofile(TEST_ROOT.."/bench/bundle.lua")
+local finish=dofile(TEST_ROOT.."/bench/finish.lua")
+local curtain=dofile(TEST_ROOT.."/bench/curtain.lua")
+local charm=dofile(TEST_ROOT.."/bench/charm.lua")
+local sky=dofile(TEST_ROOT.."/bench/sky.lua")
+local twin=dofile(TEST_ROOT.."/bench/twin.lua")
+local escape=dofile(TEST_ROOT.."/bench/escape.lua")
+local blocked=dofile(TEST_ROOT.."/bench/blocked.lua")
+local impact=dofile(TEST_ROOT.."/bench/impact.lua")
+local rooms={entrance="boss-entry",spikes="staggered",["spikes-back"]="staggered",
+    patrol="L-patrol",hunter="plate",shell="pillars"}
+return function(scene,seed,trace,legacy)
+    if escape[scene] then return escape[scene](seed,trace) end
+    if scene=="blocked" then return blocked(seed,trace) end
+    if impact[scene] then return impact[scene](seed,trace) end
+    if scene=="choice" then return choice(seed,trace) end
+    if scene=="coast" then return coast(seed,trace) end
+    if scene=="bundle" then return bundle(seed,trace,legacy,simulate) end
+    if scene=="finish" then return finish(seed,trace) end
+    if scene=="curtain" then return curtain(seed,trace) end
+    if scene=="charm" then return charm(seed,trace) end
+    if scene=="sky" then return sky(seed,trace) end
+    if scene=="twin" then return twin(seed,trace) end
+    if scene=="volley" then
+        local n,build=(seed-1)//4,(seed-1)%4
+        local kind=({"pursuit","swarm","sidestep"})[n//8%3+1]
+        local row=simulate(kind,6001+n%8+8*(n//24),trace,legacy,nil,build)
+        row.seed,row.room,row.loadout=seed,kind,({"base","20/20","tractor","20/20 + tractor"})[build+1]
+        return row
+    end
+    if scene=="charge" then return charge(seed,trace) end
+    if scene=="guts" or scene=="bloat" then return mechanics(scene,seed,trace) end
+    if scene=="eye" then return eye(seed,trace) end
+    if scene=="gemini" or scene=="monstro2" or scene=="landing" or scene=="reinforcements" or scene=="recovery" then
+        return cgwc(scene,seed,trace)
+    end
+    if scene=="spike-lab" or scene=="key-lab" or scene=="lanes" then
+        return explore(scene,seed,trace,spikes,budget)
+    end
+    if scene=="gear" then
+        -- Identical geometry, initial phase and enemies for each three-way trial.
+        local n=(seed-1)//3
+        local build=(seed-1)%3
+        local kind=n//12%2==0 and "pursuit" or "swarm"
+        local row=simulate(kind,4001+n%12+12*(n//24),trace,legacy,build)
+        row.seed,row.room,row.loadout=seed,kind,({"standard","delay-7","damage-7"})[build+1]
+        return row
+    end
+    local row=simulate(scene,seed,trace,legacy)
+    row.room=rooms[scene] or "open"
+    if scene=="alcove" then row.room="1.347" end
+    row.loadout="standard"
+    if scene=="cover" then row.room="gap-"..(1+seed%7) end
+    if scene=="budget" then
+        row.room=row.phase==2 and "upper-rock" or "lower-rock"
+        row.loadout="keys-"..row.variant.."+bomb-1"
+    end
+    return row
 end

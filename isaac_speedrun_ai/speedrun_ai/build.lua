@@ -55,6 +55,15 @@ function Build.read(player)
     local close = has(C.COLLECTIBLE_PROPTOSIS)
     local analog = has(C.COLLECTIBLE_ANALOG_STICK)
     local focus = has(C.COLLECTIBLE_TRACTOR_BEAM)
+    -- Parallel eyes can share an aiming axis without being a single tear.
+    -- Count only familiar ordinary volleys. Do not compound weapon overrides.
+    local parallel = kind=="tears" and has(C.COLLECTIBLE_20_20)
+    local shots = 1
+    if kind=="tears" then
+        if has(C.COLLECTIBLE_MUTANT_SPIDER) then shots=4
+        elseif has(C.COLLECTIBLE_INNER_EYE) then shots=3
+        elseif parallel then shots=2 end
+    end
     local wiz = has(C.COLLECTIBLE_THE_WIZ) and not analog and not remote and not focus
     local hp = player:GetHearts() + player:GetSoulHearts() + 2 * player:GetBoneHearts()
     local fragile = hp <= 2 or character == P.PLAYER_THELOST or character == P.PLAYER_THELOST_B
@@ -104,6 +113,7 @@ function Build.read(player)
         damage = player.Damage, delay = delay, shotSpeed = max(4, player.ShotSpeed * 10),
         moveSpeed = max(1.5, min(17.4, 8.7 * player.MoveSpeed)), flying = player.CanFly,
         homing = homing, pierce = pierce, spectral = spectral, spread = spread, focus = focus,
+        multi = spread or parallel, parallel = parallel, shots = shots,
         analog = analog, wiz = wiz, remote = remote, marked = marked,
         risky = risky, blast = blast, immune = immune, fragile = fragile,
         fireMindOnly=kind=="tears" and has(C.COLLECTIBLE_FIRE_MIND) and not blast

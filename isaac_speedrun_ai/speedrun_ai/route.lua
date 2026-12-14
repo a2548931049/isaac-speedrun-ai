@@ -1,6 +1,7 @@
 -- Map cells belong to rooms. Folding the 13x13 grid by ListIndex handles
 -- multi-cell and L-shaped rooms without treating the entry quadrant as a room.
 local Route = {}
+local Items = include("speedrun_ai.items")
 Route.__index = Route
 local R = RoomType
 local dx, dy = {-1,0,1,0}, {0,-1,0,1}
@@ -68,18 +69,13 @@ local function doors(self,room,player,s)
             local dir = slot%4 + 1
             local key = "d:" .. self.current .. ":" .. slot
             local open, locked = door:IsOpen(), door:IsLocked()
-            local canPay = player:HasGoldenKey() or player:GetNumKeys() >= 1
-                or (kind == R.ROOM_SHOP and player:HasTrinket(TrinketType.TRINKET_STORE_KEY))
-            if door:GetVariant() == DoorVariant.DOOR_LOCKED_DOUBLE and not player:HasGoldenKey() then
-                canPay = player:GetNumKeys() >= 2
-            end
+            local price=open and 0 or not locked and math.huge
+                or door:GetVariant()==DoorVariant.DOOR_LOCKED_DOUBLE and 2 or 1
+            local freeShop=price==1 and kind==R.ROOM_SHOP and player:HasTrinket(TrinketType.TRINKET_STORE_KEY)
+            local keyCost=freeShop and 0 or price
+            local canPay=player:HasGoldenKey() or player:GetNumKeys()>=keyCost
             if node then
                 local entries=links[target] or {}
-                local price=0
-                if not open then
-                    if locked then price=door:GetVariant()==DoorVariant.DOOR_LOCKED_DOUBLE and 2 or 1
-                    else price=math.huge end
-                end
                 entries[key]=price
                 links[target]=entries
             end
@@ -88,7 +84,7 @@ local function doors(self,room,player,s)
                 and (safeType(kind) or self.current < 0 or target == self.previous)
                 and (self.failed[key] or 0) <= s.time then
                 actual[#actual+1] = {
-                    key=key, type="door", slot=slot, dest=target, room=kind, locked=not open,
+                    key=key, type="door", slot=slot, dest=target, room=kind, locked=not open, keyCost=keyCost,
                     x=pos.X - 40*dx[dir], y=pos.Y - 40*dy[dir], nx=dx[dir], ny=dy[dir],
                     doorX=pos.X, doorY=pos.Y,
                 }
@@ -108,14 +104,14 @@ local function usable(self,from,to,player,now)
     for key,price in pairs(map[to] or {}) do
         if price<math.huge and (self.failed[key] or 0)<=now and
             (price==0 or player:HasGoldenKey() or player:GetNumKeys()>=price
-            or (self.nodes[to].kind==R.ROOM_SHOP and player:HasTrinket(TrinketType.TRINKET_STORE_KEY))) then
+            or (price==1 and self.nodes[to].kind==R.ROOM_SHOP and player:HasTrinket(TrinketType.TRINKET_STORE_KEY))) then
             return true
         end
     end
     return false
 end
 
-local function worth(t, s, player, detour, depth)
+local function worth(t, s, player, detour, depth, openShop, cfg)
     local keys = player:GetNumKeys()
     local rich = player:HasGoldenKey()
     local b = s.build
@@ -124,15 +120,25 @@ local function worth(t, s, player, detour, depth)
     if t == R.ROOM_PLANETARIUM and (rich or keys > 0) then return 151 - 10*detour,"treasure" end
     if t == R.ROOM_TREASURE then
         if depth > 1 and s.stage > 1 and not rich and keys == 0 then return -1000 end
-        local strong = (b.damage * 30 / b.delay > 32 or (b.beam and not b.short) or b.kind == "knife")
+        local strong = (Items.output(b) > 32 or (b.beam and not b.short) or b.kind == "knife")
         local gain = strong and 11 or (s.stage < 4 and 49 or 38)
+        if cfg.route=="fast" and detour>0 then
+            local travel=detour*(30+220/b.moveSpeed)+math.max(0,detour-1)*44
+            local risk=math.max(0,detour-1)*(b.fragile and 42 or 12)
+            local estimate=Items.estimate(nil,b,s.stage,0,travel,risk)
+            return 100+math.min(gain,estimate.net/4),"treasure"
+        end
         return 100 + gain - 13*detour,"treasure"
     end
     if t == R.ROOM_SHOP then
         local wealth = player:GetNumCoins()
-        if (wealth >= 15 or (b.fragile and wealth >= 5)) and (rich or keys >= 2 or s.stage >= 6
-            or player:HasTrinket(TrinketType.TRINKET_STORE_KEY)) then
-            return (b.fragile and 132 or 116) - detour*12,"shop"
+        local canEnter = openShop or rich or player:HasTrinket(TrinketType.TRINKET_STORE_KEY)
+            or keys > (s.reserveKeys or 1)
+        if canEnter and (wealth>=Items.shopBudget(player) or (b.fragile and wealth>=5)) then
+            local gain=b.fragile and 132 or 116
+            if s.stage==5 or s.stage==6 then gain=gain+16 end
+            if wealth>=20 or (b.damage<5 and b.delay>=7) then gain=gain+10 end
+            return gain - detour*12,"shop"
         end
         return -1000
     end
@@ -222,7 +228,11 @@ function Route:choices(room,player,s,cfg)
         local finish = id==self.exitRoom or (not self.exitRoom and not boss and node.kind==R.ROOM_BOSS and node.clear)
         if finish or not node.seen or (node.kind == R.ROOM_BOSS and not node.clear) then
             local detour = boss and cost(id) or 0
-            local value, action = worth(node.kind,s,player,detour,depth)
+            local openShop=false
+            if node.kind==R.ROOM_SHOP and depth==1 then
+                for _,d in ipairs(doorByDest[id]) do if not d.locked then openShop=true end end
+            end
+            local value, action = worth(node.kind,s,player,detour,depth,openShop,cfg)
             if finish then value,action=165,"advance" end
             if value > -500 then
                 for _,d in ipairs(doorByDest[first[id]]) do

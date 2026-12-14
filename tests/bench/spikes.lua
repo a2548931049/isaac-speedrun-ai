@@ -4,9 +4,12 @@ local Pilot=include("speedrun_ai.pilot")
 local movement=dofile(TEST_ROOT.."/bench/movement.lua")
 local cfg=include("speedrun_ai.config")
 local G,R=GridEntityType,RoomType
-local function simulate(speed,offset,trace,reverse)
+local function simulate(speed,offset,trace,reverse,opts)
+    opts=opts or {}
     local p,l,r=fakePlayer(),fakeLevel(),fakeRoom()
     world.p,world.room,world.level,world.entities=p,r,l,{}
+    if opts.flipY then reverse=not reverse end
+    p.Size=opts.radius or p.Size
     p.Position,p.MoveSpeed,p.bombs=Vector(320,reverse and 400 or 160),speed,0
     l.stage=5
     local origin,dest=reverse and 97 or 71,reverse and 71 or 97
@@ -20,31 +23,44 @@ local function simulate(speed,offset,trace,reverse)
     for _,row in ipairs({3,4}) do r:put(13,row,G.GRID_ROCK,3) end
     for row=4,6 do r:put(1,row,G.GRID_ROCK,3) end
     local spikes,clock={},SAMPLES.clock
+    local period,safe=opts.period or clock.period,opts.safe or clock.safe
     for j=0,5 do
         for _,cell in ipairs({{6+j,3},{8-j,5}}) do
             local x,y=cell[1],cell[2]
             r:put(x,y,G.GRID_SPIKES_ONOFF,0)
             local tile=r.grids[x+r.w*y]
             tile.ToSpikes=function(self) return self end
-            tile.x,tile.y,tile.phase=40+40*x,120+40*y,assert(clock.phases[x+r.w*y])
+            tile.phase=assert(clock.phases[x+r.w*y])
             spikes[#spikes+1]=tile
         end
     end
+    if opts.remove then r.grids[opts.remove]=nil end
+    if opts.add then r:put(opts.add%r.w,opts.add//r.w,G.GRID_ROCK,3) end
+    local transformed={}
+    for i,tile in pairs(r.grids) do
+        local x,y=i%r.w,i//r.w
+        if opts.flipX then x=r.w-1-x end
+        if opts.flipY then y=r.h-1-y end
+        tile.x,tile.y=40+40*x,120+40*y
+        transformed[x+r.w*y]=tile
+    end
+    r.grids=transformed
     movement.refresh(r)
     local ai=Pilot.new(cfg)
     local contact,turns,wait=nil,0,0
     for t=1,600 do
         world.time,r.frame=t,t
         for _,tile in ipairs(spikes) do
-            local cycle=(t+offset-tile.phase)%clock.period
-            tile.State=cycle<clock.safe and 1 or 0
-            tile.Timeout=(cycle<clock.safe and clock.safe or clock.period)-cycle
+            local cycle=(t+offset-tile.phase)%period
+            tile.State=cycle<safe and 1 or 0
+            tile.Timeout=(cycle<safe and safe or period)-cycle
         end
         local c=ai:tick(Game(),p)
         movement.step(p,c,r)
         local u,w,my=p.Position.X,p.Position.Y,c.my or 0
         for _,tile in ipairs(spikes) do
-            if tile.State==0 and math.abs(u-tile.x)<28 and math.abs(w-tile.y)<28 then contact=contact or t end
+            local reach=18+p.Size
+            if tile.State==0 and math.abs(u-tile.x)<reach and math.abs(w-tile.y)<reach then contact=contact or t end
         end
         if c.action=="return" then turns=turns+1 end
         if c.action=="waitSpikes" then wait=wait+1 end

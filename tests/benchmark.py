@@ -15,12 +15,24 @@ from runtime import ROOT, TESTS, runtime
 
 COMBAT = ("cross", "waves", "curve", "after", "sidestep", "pursuit", "cover", "swarm", "shell")
 ROUTES = {"entrance": 16, "spikes": 48, "spikes-back": 48, "budget": 24, "patrol": 64}
-SCENES = (*COMBAT, *ROUTES, "hunter")
-SUITES = ("smoke", "routes", "cycle", "full", "holdout")
+EXPLORE = {"spike-lab": 296, "key-lab": 56, "lanes": 48, "gear": 72}
+BOSSES = {"gemini": 132, "monstro2": 48, "landing": 36, "twin": 96}
+WINDOWS = {"eye": 144, "recovery": 72, "reinforcements": 36}
+MECHANICS = {"bloat": 54, "guts": 24, "alcove": 24, "charge": 36, "curtain": 232}
+LOADOUTS = {"choice": 96, "volley": 96, "coast": 64, "bundle": 144, "finish": 32, "charm": 48}
+ESCAPE = {"cohort": 48, "evac": 96, "chase": 72, "blocked": 96, "arc": 96, "fuse": 48}
+SCENES = (*COMBAT, *ROUTES, "hunter", "sky", *EXPLORE, *BOSSES, *WINDOWS, *MECHANICS, *LOADOUTS, *ESCAPE)
+LAB_SUITES = ("loadouts", "bosses", "mechanics", "windows", "explore", "full", "holdout", "escape")
+LAB_BASE = ROOT / "dist/IsaacSpeedrunAI-1.1.12.zip"
+SUITES = ("smoke", "routes", "cycle", *LAB_SUITES, "lab")
 CACHE = ROOT / ".offline" / "cache"
 
 
 def cases(suite):
+    if suite == "lab":
+        return ([case for group in LAB_SUITES for case in cases(group)]
+                + [("volley", n) for n in range(LOADOUTS["volley"]+1, 289)]
+                + [("sky", n) for n in range(1, 49)])
     if suite == "smoke":
         selected = {"entrance": [5, 7, 8], "spikes": [13], "spikes-back": [1, 13, 25, 37],
                     "budget": [1, 2, 3], "patrol": [13, 16], "hunter": [103, 104],
@@ -30,6 +42,11 @@ def cases(suite):
         return [(name, n) for name in ("spikes", "spikes-back") for n in range(1, 481)]
     if suite == "holdout":
         return [(name, n) for name in COMBAT for n in range(2001, 2025)]
+    groups = {"explore": EXPLORE, "bosses": BOSSES, "windows": WINDOWS, "mechanics": MECHANICS,
+              "loadouts": LOADOUTS, "escape": ESCAPE}
+    if suite in groups:
+        sizes = groups[suite]
+        return [(name, n) for name, count in sizes.items() for n in range(1, count + 1)]
     routes = [(name, n) for name, count in ROUTES.items() for n in range(1, count + 1)]
     if suite == "routes":
         return routes
@@ -108,6 +125,11 @@ def run(game, mod, inputs, samples, jobs=1, legacy=False, trace=False):
         if trace:
             frames = worker.lua.globals().TRACE
             row["trace"] = [dict(frames[i]) for i in range(1, len(frames)+1)]
+            if name == "bundle":
+                # The fight reuses the standard fixture's local clock.
+                # Present one continuous timeline, split at the room change.
+                for tick, frame in enumerate(row["trace"], 1):
+                    frame.update(tick=tick, part="shop" if tick <= row["buyTicks"] else "battle")
         return row
 
     if trace or jobs == 1 or len(inputs) == 1:

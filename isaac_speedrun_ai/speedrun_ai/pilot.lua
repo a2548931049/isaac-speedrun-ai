@@ -59,6 +59,7 @@ local function staleGoal(m,g,s,route)
         m.planAt=s.time+1
     end
     local timeout=g.type=="breakGrid" and max(99,s.build.charge*3+12) or 68
+    if g.ranged then timeout=max(timeout,5*s.build.delay+35) end
     if #s.patrols>0 then timeout=max(timeout,150) end
     if s.time-w.at>timeout or m.stuck>45 then
         m.ignore[g.key] = s.time + (g.type=="pickup" and 420 or 86)
@@ -117,7 +118,7 @@ local function travel(self,s,room,player,cost)
         return {action=g.action,use=g.use}
     end
     if g.type ~= "escape" and staleGoal(m,g,s,self.route) then return {action="replan"} end
-    if g.type=="stepOff" or g.type=="exit" then m.planAt=s.time+1 end
+    if g.type=="stepOff" or g.type=="exit" or g.type=="end" then m.planAt=s.time+1 end
     local distance = (s.p.x-g.x)^2+(s.p.y-g.y)^2
     if g.type=="bomb" and distance < 11^2 and s.time >= m.nextUse then
         m.bombed[g.rock],m.goal = true,nil
@@ -125,8 +126,10 @@ local function travel(self,s,room,player,cost)
         m.escape = {x=e.x,y=e.y,i=e.i,started=s.time,untilTime=s.time+68,chain=g.chain}
         return {action="bomb",use="bomb"}
     end
-    if g.type=="escape" and distance < 15^2 and not g.precise and not s.urgent then return {action="escape"} end
-    if g.type=="breakGrid" and distance < 13^2 and not s.build.risky then
+    if g.type=="escape" and distance < 15^2 and not g.precise and not s.urgent
+        and not s.incoming then return {action="escape"} end
+    if g.type=="breakGrid" and distance < 13^2 and not s.build.risky
+        and (not g.ranged or (distance<6^2 and s.p.vx^2+s.p.vy^2<0.35)) then
         if g.barrel then
             if s.p.vx^2+s.p.vy^2>0.035 or distance>4^2 or (g.exit and s.p.fireDelay>=1)
                 or (not g.exit and not Blast.clear(g.chain,s.p.x,s.p.y,101)) then
@@ -184,8 +187,9 @@ function Pilot:tick(game, player)
         if self.build and b.kind ~= self.build.kind then m.held=0 end
         self.build,m.lastBuild = b,now
     end
-    local s = Sense.read(game,room,player,self.build)
+    local s = Sense.read(game,room,player,self.build,cfg,self.arena and self.arena.hasTnt)
     self.build.stage=s.stage
+    self.build.goalStage=cfg.fastGoalStage
     if cfg.logDecisions then s.health=player:GetHearts()+player:GetSoulHearts() end
     self.frame = s
     s.greed = game:IsGreedMode()
@@ -231,6 +235,9 @@ function Pilot:tick(game, player)
             c = {action="wait"}
         else
             c = travel(self,s,room,player,cost)
+        end
+        if c.action=="wait" or c.action=="reroll" then
+            c.mx,c.my=Motion.hold(s,self.arena,m,cfg,cost)
         end
     end
     if not c.use and s.time >= m.nextUse and not m.escape and s.frame > 4 and not player:IsHoldingItem() then

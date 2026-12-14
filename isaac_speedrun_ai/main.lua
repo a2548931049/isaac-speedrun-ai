@@ -2,16 +2,28 @@ local mod = RegisterMod("Isaac Speedrun AI", 1)
 local cfg = include("speedrun_ai.config")
 local Pilot = include("speedrun_ai.pilot")
 local Hud = include("speedrun_ai.hud")
+local recorder = cfg.logDecisions and include("speedrun_ai.recorder")
 local game = Game()
 local A, H = ButtonAction, InputHook
 local state = {enabled=false, details=cfg.showDetails}
 local previousToggle,previousDetail = false,false
+
+-- A recording failure must never change the commands sent to the player.
+local function record(event,...)
+    if not recorder then return end
+    local ok,err = pcall(recorder[event],...)
+    if not ok then
+        recorder = nil
+        Isaac.DebugString("[Speedrun AI] Recording stopped: "..tostring(err))
+    end
+end
 
 local function release()
     state.values,state.last,state.owner = nil,nil,nil
 end
 
 local function enable(value)
+    if state.enabled then record("close","off") end
     release()
     state.enabled,state.err = value,nil
     state.pilot = value and Pilot.new(cfg) or nil
@@ -58,11 +70,13 @@ end
 local function update()
     if game:IsPaused() or game:GetNumPlayers() < 1 then release() return end
     local player = Isaac.GetPlayer(0)
+    if recorder and player then record("health",game,player) end
     if not player or player:IsDead() or not player:AreControlsEnabled() or player:IsHoldingItem() then
         release()
         return
     end
     publish(player,state.pilot:tick(game,player))
+    if recorder then record("tick",game,player,state.pilot) end
 end
 
 mod:AddCallback(ModCallbacks.MC_POST_UPDATE,function()
@@ -97,6 +111,7 @@ end)
 mod:AddCallback(ModCallbacks.MC_INPUT_ACTION,onInput)
 mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     state.running = true
+    record("start")
     state.details = cfg.showDetails
     enable(cfg.startEnabled)
     if cfg.logDecisions then
@@ -104,18 +119,19 @@ mod:AddCallback(ModCallbacks.MC_POST_GAME_STARTED,function(_,continued)
     end
 end)
 mod:AddCallback(ModCallbacks.MC_POST_NEW_LEVEL,function()
+    record("close","level")
     release()
     if state.pilot then state.pilot:resetFloor() end
 end)
 mod:AddCallback(ModCallbacks.MC_POST_NEW_ROOM,function()
+    record("close","room")
     release()
     if state.pilot then state.pilot:resetRoom() end
 end)
 if cfg.logDecisions then
     mod:AddCallback(ModCallbacks.MC_ENTITY_TAKE_DMG,function(_,e,amount,flags,source)
-        if state.enabled and state.owner==GetPtrHash(e) then
-            Isaac.DebugString(("[Speedrun AI] Damage t%d amount %.1f source %d.%d flags %d at %.0f,%.0f"):format(
-                game:GetFrameCount(),amount,source.Type,source.Variant,flags,e.Position.X,e.Position.Y))
+        if state.enabled and game:GetNumPlayers()>0 and GetPtrHash(Isaac.GetPlayer(0))==GetPtrHash(e) then
+            record("damage",game,e,amount,flags,source,state.pilot)
         end
     end, EntityType.ENTITY_PLAYER)
 end
@@ -124,10 +140,15 @@ local function stop()
     enable(false)
 end
 mod:AddCallback(ModCallbacks.MC_POST_GAME_END,function(_,dead)
-    if state.enabled then
+    record("close","end")
+    if state.enabled or cfg.logDecisions then
         Isaac.DebugString("[Speedrun AI] "..(dead and "Game over" or "Win").." at tick "..game.TimeCounter)
     end
     stop()
 end)
-mod:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT,stop)
-Isaac.DebugString("[Speedrun AI] 1.1.1 loaded")
+mod:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT,function()
+    record("close","exit")
+    if cfg.logDecisions and state.running then Isaac.DebugString("[Speedrun AI] Exit") end
+    stop()
+end)
+Isaac.DebugString("[Speedrun AI] 1.1.14 loaded")

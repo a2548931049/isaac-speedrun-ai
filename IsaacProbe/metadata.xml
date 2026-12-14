@@ -1,0 +1,6 @@
+<metadata>
+    <name>Isaac Probe</name>
+    <directory>IsaacProbe</directory>
+    <description>Logs observed animation episodes, projectile and laser starts, and collectible timing. Diagnostic use only.</description>
+    <version>1.1.0</version>
+</metadata>

@@ -30,9 +30,9 @@ def cache_enums(game):
 
 
 def main():
-    subcommand = len(sys.argv) > 1 and sys.argv[1] in ("compare", "audit", "samples", "report")
+    subcommand = len(sys.argv) > 1 and sys.argv[1] in ("compare", "audit", "samples", "report", "items")
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False, add_help=not subcommand)
-    parser.add_argument("mode", choices=(*GROUPS, "compare", "audit", "samples", "report", "setup", "tools"), nargs="?", default="all")
+    parser.add_argument("mode", choices=(*GROUPS, "compare", "audit", "samples", "report", "items", "setup", "tools"), nargs="?", default="all")
     parser.add_argument("--game", type=Path, help="Game folder for setup, or use installed enums for this run")
     parser.add_argument("--mod", type=Path, help="Override the mod folder for a regression group")
     args, extra = parser.parse_known_args()
@@ -61,6 +61,10 @@ def main():
             if args.mod or extra:
                 parser.error("tools only accepts --game")
             cmd = [python, str(ROOT / "tests/test_offline.py"), str(game)]
+        elif args.mode == "items":
+            if args.mod:
+                parser.error("Pass the old and new mod or ZIP as positional arguments.")
+            cmd = [python, str(ROOT / "tests/item_lab.py"), str(game), *extra]
         elif args.mode in ("compare", "audit"):
             if args.mod:
                 parser.error("Pass comparison folders or ZIP paths as positional arguments.")
@@ -76,7 +80,14 @@ def main():
             cmd.extend(["--group", args.mode])
     result = subprocess.run(cmd, env=env).returncode
     if result == 0 and args.mode == "all":
-        return subprocess.run([python, str(ROOT / "tests/test_offline.py"), str(game)], env=env).returncode
+        result = subprocess.run([python, str(ROOT / "tests/test_offline.py"), str(game)], env=env).returncode
+        if result == 0:
+            probe = ROOT / "IsaacProbe"
+            result = subprocess.run([python, "-m", "unittest", "discover", "-s", "tests"],
+                                    cwd=probe, env=env).returncode
+            if result == 0:
+                smoke = "from lupa.lua53 import LuaRuntime; LuaRuntime().globals().dofile('tests/smoke.lua')"
+                result = subprocess.run([python, "-c", smoke], cwd=probe, env=env).returncode
     return result
 
 

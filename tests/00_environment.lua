@@ -4,7 +4,15 @@ local function no() return false end
 local function zero() return 0 end
 local function ignore() end
 function Vector(x,y) return {X=x,Y=y} end
-function GetPtrHash(obj) return obj.ptr or obj end
+local pointerIds,nextPointer=setmetatable({},{__mode="k"}),0
+function GetPtrHash(obj)
+    if obj.ptr then return obj.ptr end
+    if not pointerIds[obj] then
+        nextPointer=nextPointer+1
+        pointerIds[obj]=nextPointer
+    end
+    return pointerIds[obj]
+end
 local count = 0
 function check(label,condition)
     assert(condition,label)

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from time import perf_counter
 from zipfile import BadZipFile
 
-from benchmark import (COMBAT, ROOT, SCENES, SUITES, benchmark, cases, environment_key, snapshot)
+from benchmark import (COMBAT, LAB_BASE, ROOT, SCENES, SUITES, benchmark, cases, environment_key, snapshot)
 from results import fails, pair, report, show, show_changes, write_csv
 from samples import add_inputs, load_samples
 
@@ -42,8 +42,8 @@ def compare(args):
     if args.audit and not directory:
         group = "custom" if args.scenes else args.suite or "smoke"
         directory = OUTPUT / ("trace" if args.trace else "rerun" if args.rerun else group)
-    elif args.trace and not directory and len(args.versions) == 2:
-        directory = OUTPUT / "trace"
+    elif not directory and len(args.versions) == 2:
+        directory = OUTPUT / ("trace" if args.trace else "compare")
     versions, groups = [], []
     started = perf_counter()
     with TemporaryDirectory(prefix="isaac-bench-") as temp:
@@ -104,7 +104,8 @@ def parse_args(argv=None):
         parser.error("Use --scenes with --start/--count instead of a preset or --rerun")
     if not args.versions:
         base = "1.1.0" if args.audit else "1.0.0"
-        args.versions = [ROOT / f"dist/IsaacSpeedrunAI-{base}.zip", ROOT / "isaac_speedrun_ai"]
+        baseline = LAB_BASE if args.suite == "lab" else ROOT / f"dist/IsaacSpeedrunAI-{base}.zip"
+        args.versions = [baseline, ROOT / "isaac_speedrun_ai"]
     args.gate = args.gate or ("regressions" if args.audit else "off")
     if (args.audit or args.gate != "off") and len(args.versions) != 2:
         parser.error("Paired checks require exactly two versions")

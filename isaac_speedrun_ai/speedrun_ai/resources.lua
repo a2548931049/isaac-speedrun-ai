@@ -90,13 +90,32 @@ local function activeScore(id, b)
     return activeValue[id] or 44
 end
 
-function R.collectible(pick, s, player, cfg)
+function R.collectible(pick, s, player, cfg, detour, risk)
     local id = pick.sub
     if id <= 0 or s.blind or s.build.character == PlayerType.PLAYER_CAIN_B then return nil end
     local info = Isaac.GetItemConfig():GetCollectible(id)
     if not info then return nil end
     local value, reason = Items.rate(id,s.build,player,cfg,info)
     local minimum = Items.price(pick.price,player,s.build,cfg)
+    -- RKQ2 KXE8: the quality-1 boss drop was rerolled even though it
+    -- improves a low stat and drops resources. Keep the free upgrade,
+    -- without paying extra for it or assuming a particular stat roll.
+    if id==C.COLLECTIBLE_CONSOLATION_PRIZE and pick.price==0 and value<50 then
+        value,reason=50,"补足低属性和资源"
+    end
+    -- ZMHF V1LT: the quality-zero pedestal scored 24, one below
+    -- the cutoff, despite room for the full black heart it grants.
+    if id==C.COLLECTIBLE_MISSING_PAGE_2 and pick.price==0 and not s.build.lost
+        and not s.build.keeper and s.build.health<=22 and player:CanPickBlackHearts() then
+        value,reason=max(value,50),"补充黑心"
+    end
+    -- GZA0 BMWS: picking up a loose red heart should not make the D6
+    -- discard an affordable extra container while health is still low.
+    if cfg.route=="fast" and pick.price==0 and info.Type==ItemType.ITEM_PASSIVE
+        and (info.AddMaxHearts or 0)>0 and player:GetMaxHearts()<20
+        and not s.build.lost and not s.build.keeper and s.build.health<=4 and value>=25 and value<48 then
+        value,reason=48,"低血量保留生命上限"
+    end
     if info.Type == ItemType.ITEM_ACTIVE then
         local held = player:GetActiveItem()
         value = activeScore(id, s.build)
@@ -107,14 +126,29 @@ function R.collectible(pick, s, player, cfg)
         if not activeValue[id] then return nil, value, "暂不使用" end
         reason = id==C.COLLECTIBLE_BIBLE and value>=81 and "保留首领速杀" or "替换主动"
     end
+    if minimum and pick.price>0 and s.stage and s.stage>=5 and s.stage<=6 and value>=50 then
+        -- There are few remaining shops. Spend spare coins on a useful
+        -- upgrade, but don't lower the threshold for health trades.
+        if player:GetNumCoins()>=pick.price+5 or s.stage==6 then minimum=math.max(50,minimum-12) end
+    end
     if not minimum or value < minimum then return nil, value, "不宜交易" end
     if value < 25 then return nil, value, reason end
+    if cfg.route=="fast" and info.Type~=ItemType.ITEM_ACTIVE and detour then
+        local estimate=Items.estimate(id,s.build,s.stage,pick.price,detour,risk)
+        if estimate then
+            if estimate.skip then
+                local why=id==C.COLLECTIBLE_BUCKET_OF_LARD and "血量充足，保留移速" or "预计耗时超过收益"
+                return nil,value,why,estimate
+            end
+            return value+22+estimate.bonus,value,reason,estimate
+        end
+    end
     return value + 22, value, reason
 end
 
-function R.pickup(pick, s, player, cfg)
+function R.pickup(pick, s, player, cfg, detour)
     local v, sub, price = pick.variant, pick.sub, pick.price
-    if v == K.PICKUP_COLLECTIBLE then return R.collectible(pick,s,player,cfg) end
+    if v == K.PICKUP_COLLECTIBLE then return R.collectible(pick,s,player,cfg,detour) end
     local minimum = Items.price(price,player,s.build,cfg)
     if not minimum then return nil end
     local free = minimum == 0
@@ -129,7 +163,12 @@ function R.pickup(pick, s, player, cfg)
     elseif v == K.PICKUP_COIN and free and sub ~= CoinSubType.COIN_STICKYNICKEL then
         if s.build.keeper and player:GetHearts()<player:GetMaxHearts() then value=146
         elseif player:GetNumCoins()<99 then
-            value = (sub == CoinSubType.COIN_PENNY and 26 or 57) + (player:GetNumCoins() < 15 and 9 or 0)
+            if detour and detour>45 and s.stage>=5 and sub==CoinSubType.COIN_PENNY
+                and s.roomType~=RoomType.ROOM_SHOP and not s.build.keeper
+                and player:GetNumCoins()+1~=Items.shopBudget(player)
+                and not player:HasCollectible(C.COLLECTIBLE_MONEY_EQUALS_POWER) then return nil end
+            local short=s.stage<=6 and player:GetNumCoins()<Items.shopBudget(player)
+            value = (sub == CoinSubType.COIN_PENNY and 26 or 57) + (short and 24 or 0)
         end
     elseif v == K.PICKUP_KEY then
         local keys = player:GetNumKeys()
@@ -169,10 +208,39 @@ function R.pickup(pick, s, player, cfg)
     if value and value >= minimum then return value end
 end
 
--- Multiple-choice knapsack for coin offers. Keep only the next purchase,
--- then solve again after any change to money, health or the shop inventory.
-function R.shopping(offers,coins,s)
+-- Multiple-choice knapsack. When a complementary pair is reserved, its
+-- groups (including mutually exclusive alternatives) cannot be reused.
+local function basket(groups,coins,skipA,skipB)
+    local plan={[0]={gain=0}}
+    local best=plan[0]
+    for _,group in ipairs(groups) do
+        if group~=skipA and group~=skipB then
+            local nextPlan={}
+            for n,row in pairs(plan) do nextPlan[n]=row end
+            for n,row in pairs(plan) do
+                for _,o in ipairs(group) do
+                    local spent=n+o.pick.price
+                    local gain=row.gain+o.utility
+                    if spent<=coins and gain>0 and (not nextPlan[spent] or gain>nextPlan[spent].gain) then
+                        local first=row.first
+                        if not first or first.utility<o.utility then first=o end
+                        local choice={gain=gain,first=first}
+                        nextPlan[spent]=choice
+                        if gain>best.gain then best=choice end
+                    end
+                end
+            end
+            plan=nextPlan
+        end
+    end
+    return best
+end
+
+-- Only already-eligible coin offers enter the plan. Execute one purchase,
+-- then re-read the real stock, wallet and stats before the next one.
+function R.shopping(offers,coins,s,player,cfg)
     local groups,byKey={},{}
+    local items={}
     for _,o in ipairs(offers) do
         local p=o.pick
         if p.price>0 and p.price<=coins then
@@ -181,31 +249,39 @@ function R.shopping(offers,coins,s)
             local group=byKey[key]
             if not group then group={} byKey[key]=group groups[#groups+1]=group end
             local utility=o.score and (o.score*1.35-14) or o.value*0.49
+            if o.estimate then utility=utility+o.estimate.bonus end
             if p.variant==K.PICKUP_HEART and s.build.fragile and o.value>=100 then utility=250 end
             if p.variant==K.PICKUP_KEY and s.stage<=5 then utility=utility+17 end
             o.utility=utility-1.25*p.price
             group[#group+1]=o
+            if o.score and player and cfg.route=="fast" then
+                items[#items+1]={offer=o,group=group}
+            end
         end
     end
-    local plan={[0]={gain=0}}
-    local best=plan[0]
-    for _,group in ipairs(groups) do
-        local nextPlan={}
-        for n,row in pairs(plan) do nextPlan[n]=row end
-        for n,row in pairs(plan) do
-            for _,o in ipairs(group) do
-                local spent=n+o.pick.price
-                local gain=row.gain+o.utility
-                if spent<=coins and gain>0 and (not nextPlan[spent] or gain>nextPlan[spent].gain) then
-                    local first=row.first
-                    if not first or first.utility<o.utility then first=o end
-                    local choice={gain=gain,first=first}
-                    nextPlan[spent]=choice
-                    if gain>best.gain then best=choice end
+    local best=basket(groups,coins)
+    -- Credit at most one pair. Bound extra work in large modded stores.
+    if #items>=2 and #items<=8 then
+        for _,a in ipairs(items) do
+            for _,b in ipairs(items) do
+                local first,second=a.offer,b.offer
+                local left=coins-first.pick.price-second.pick.price
+                if a.group~=b.group and left>=0 then
+                    local bonus=Items.volleyBonus(first.pick.sub,second.pick.sub,s.build,player,cfg)
+                    if bonus>0 then
+                        local rest=basket(groups,left,a.group,b.group)
+                        -- A simulated second purchase is less certain than
+                        -- one already in the inventory. A full bonus made
+                        -- the shop favour slower volleys over direct damage.
+                        local gain=first.utility+second.utility+1.35*0.5*bonus+rest.gain
+                        if gain>best.gain then
+                            if rest.first and rest.first.utility>first.utility then first=rest.first end
+                            best={gain=gain,first=first}
+                        end
+                    end
                 end
             end
         end
-        plan=nextPlan
     end
     return best.first
 end

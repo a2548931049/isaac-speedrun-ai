@@ -61,6 +61,35 @@ do
     ai:resetRoom()
     check("A room change discards old movement observations",not ai.mem.projectiles)
 end
+do
+    -- XR76 7ZT1, 4/19. The upward shot at x=296 reported -8 but moved
+    -- from y=353 to 341 to 329 in two three-tick intervals. Interpolate
+    -- the intervening positions and check the forecast at the crossing.
+    local s={p={x=270,y=290,r=10,vx=0,vy=0,inv=0},build={moveSpeed=8.7},hazards={}}
+    local h={id=7,hazard="shot",x=296,y=353,vx=0,vy=-8,r=5,weight=1}
+    s.hazards[1]=h
+    local mem={}
+    local function predict(tick,y)
+        s.time,h.y=tick,y
+        Danger.prepare(s,mem,cfg)
+        return s.steps[4][1].by -- eight ticks ahead
+    end
+    check("Single observation keeps engine speed",predict(1,353)==289)
+    check("One short interval is insufficient",predict(2,349)==285)
+    check("Track sustained half speed",predict(3,345)==313 and h.vy==-8)
+    for t=4,9 do predict(t,357-t*4) end
+    check("The shot is still crossing the player lane",predict(10,317)==285
+        and Danger.loss(s.steps[4],296,288,296,288)>1000)
+    check("Full speed resumes without lag",predict(11,309)==245)
+    predict(12,305)
+    check("Observation gap clears the estimate",predict(14,297)==233)
+    predict(15,293)
+    h.id=8
+    check("A different shot has independent history",predict(16,289)==225)
+    h.accelerating=true
+    predict(17,285)
+    check("Leave scripted acceleration to its predictor",predict(18,281)==217)
+end
 for _,seed in ipairs({28,52,64,80,100,101}) do
     local row=bench("cover",seed)
     check("Clear narrow firing lane "..seed,row.clear and row.ticks<220)

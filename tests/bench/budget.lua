@@ -5,11 +5,11 @@ local cfg=include("speedrun_ai.config")
 local movement=dofile(TEST_ROOT.."/bench/movement.lua")
 local G,R,K=GridEntityType,RoomType,GridCollisionClass
 
-return function(seed,trace)
+return function(seed,trace,speedOverride)
     local ai,p,r,l=Pilot.new(cfg),fakePlayer(),fakeRoom(),fakeLevel()
     world.p,world.room,world.level,world.entities=p,r,l,{}
     local keys=(seed-1)%3
-    local speed=({1,0.65,1.3,2})[1+(seed-1)//3%4]
+    local speed=speedOverride or ({1,0.65,1.3,2})[1+(seed-1)//3%4]
     local row=(seed-1)//12%2==0 and 2 or 6
     p.Position,p.keys,p.bombs,p.MoveSpeed=Vector(120,280),keys,1,speed
     l:add(85,1,R.ROOM_BOSS,false)

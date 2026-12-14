@@ -1,4 +1,5 @@
 local Aim = {}
+local leadModel = include("speedrun_ai.lead")
 local abs, min, max, sqrt = math.abs, math.min, math.max, math.sqrt
 local function sign(x) return x < 0 and -1 or 1 end
 
@@ -26,12 +27,30 @@ local function track(f,old,arena)
     f.left,f.top=arena.x0+20+f.r,arena.y0+20+f.r
     f.right=arena.x0+(arena.width-1)*40-20-f.r
     f.bottom=arena.y0+(arena.size/arena.width-1)*40-20-f.r
-    return {x=f.x,y=f.y,vx=vx,vy=vy,type=f.type,stable=stable,hp=f.hp}
+    return {x=f.x,y=f.y,vx=vx,vy=vy,type=f.type,stable=stable,hp=f.hp,fastRoll=f.fastRoll}
 end
 
 local function project(f,t)
-    local x=f.x+max(-115,min(115,f.travelX*t))
-    local y=f.y+max(-115,min(115,f.travelY*t))
+    if f.rollPath then
+        local i=min(#f.pathX,math.floor(t))
+        local x,y=f.pathX[i] or f.x,f.pathY[i] or f.y
+        if not f.pathX[i+1] then return x,y end
+        return x+(t-i)*(f.pathX[i+1]-x),y+(t-i)*(f.pathY[i+1]-y)
+    end
+    local vx,vy=f.travelX,f.travelY
+    local curve=f.leadCurve
+    if curve then
+        -- Only the aim forecast is learned. Dodge and contact predictions
+        -- still use measured velocities, including during a jump.
+        local u=min(3,max(0,t/6))
+        local scale
+        if u<1 then scale=1+(curve[1]-1)*u
+        elseif u<2 then scale=curve[1]+(curve[2]-curve[1])*(u-1)
+        else scale=curve[2]+(curve[3]-curve[2])*(u-2) end
+        vx,vy=f.vx*scale,f.vy*scale
+    end
+    local x=f.x+max(-115,min(115,vx*t))
+    local y=f.y+max(-115,min(115,vy*t))
     -- Do not aim beyond the room. Allow a partial reversal for a steady
     -- patroller, but leave stationary wall enemies in their actual position.
     local k=f.stable>=4 and 0.65 or 0
@@ -46,7 +65,32 @@ local function project(f,t)
     return x,y
 end
 
-local function predict(f,p,b)
+-- Find where a cardinal tear catches a rolling enemy, including corners
+-- crossed during cooldown AND flight. Stop at the measured path horizon.
+local function intercept(f,b,t,x,y,vx,vy)
+    local left,right=0,min(24,#f.pathX-t)
+    for i=1,6 do
+        local mid=(left+right)*0.5
+        local u,v=project(f,t+mid)
+        local dx,dy=u-x,v-y
+        local speed=b.shotSpeed+max(0,abs(dx)>abs(dy) and vx*sign(dx) or vy*sign(dy))
+        if max(abs(dx),abs(dy))>speed*mid then left=mid else right=mid end
+    end
+    local u,v=project(f,t+right)
+    return u,v,right
+end
+
+local function predict(f,p,b,isolated)
+    -- Tractor Beam moves tears with the player, even after release.
+    -- Match the target at each future movement sample. Adding a second
+    -- flight-time lead makes the whole stream pass in front of a runner.
+    -- Keep the normal intercept when another target can redirect the beam.
+    if isolated and b.focus and b.kind=="tears" and b.charge==0 and not b.remote and not b.risky then
+        local x,y=f.x-p.x,f.y-p.y
+        -- Only the transverse component shifts the stream off the target.
+        if abs(x*f.vy-y*f.vx)>abs(x*f.vx+y*f.vy) then return f.x,f.y,0 end
+    end
+    if f.rollPath then return intercept(f,b,0,p.x,p.y,p.vx,p.vy) end
     local dx, dy = f.x-p.x, f.y-p.y
     local speed = b.shotSpeed
     local d = sqrt(dx*dx+dy*dy)
@@ -80,9 +124,9 @@ local function forecast(f,b,t)
     return {x=x,y=y,cx=cx,cy=cy,drift=drift(f,b)*0.48}
 end
 
--- Only ordinary, uncharged cardinal tears use this model. In particular
--- do not make an aim correction delay a charge, a shield or a familiar.
-local function singleTear(s)
+-- Parallel 20/20 tears still share one firing axis. Keep their release
+-- timing, including landing prefire, distinct from a fan of angled tears.
+local function straightTears(s)
     local b=s.build
     return b.kind=="tears" and b.charge==0 and b.delay>=7 and not s.origin
         and not b.steady and not b.homing and not b.revelation and not b.analog
@@ -93,6 +137,12 @@ end
 -- Estimate flight time along the firing axis. A shot fired while stepping
 -- toward the enemy spends less time drifting sideways than a stationary one.
 local function tearMiss(x,y,vx,vy,f,b,t,sx,sy)
+    if f.rollPath and t<#f.pathX then
+        local u,v,flight=intercept(f,b,t,x,y,vx,vy)
+        local horizontal=abs(u-x)>=abs(v-y)
+        if sx then horizontal=sx~=0 end
+        return abs(horizontal and v-y-vy*flight or u-x-vx*flight)
+    end
     local cx,cy=project(f,t)
     local dx,dy=cx-x,cy-y
     local horizontal=abs(dx)>=abs(dy)
@@ -135,11 +185,55 @@ function Aim.select(s, arena, mem)
     local progress=next(history)==nil
     for _,f in ipairs(s.foes) do
         if history[f.id] and f.hp<history[f.id].hp then progress=true end
-        mem.tracks[f.id]=track(f,history[f.id],arena)
+        local old=history[f.id]
+        local tracked=track(f,old,arena)
+        mem.tracks[f.id]=tracked
+        if s.attackWindows and not s.boss and old and old.type==f.type then
+            f.relocated=(f.x-old.x-f.vx)^2+(f.y-old.y-f.vy)^2>80^2
+        end
+        -- Short hops expose the body again within about 16 ticks. The
+        -- longer leaps can spawn adds just outside the landing footprint.
+        if f.type==EntityType.ENTITY_MONSTRO2 and f.variant==0 and not f.targetable then
+            tracked.air=(old and old.type==f.type and old.sub==f.sub and old.air or 0)+1
+            tracked.sub=f.sub
+            if tracked.air>=18 and tracked.air<=34 then
+                local lead=min(10,max(0,32-tracked.air))
+                f.touchdown={x=f.x+lead*f.vx,y=f.y+lead*f.vy,left=34-tracked.air}
+                s.touchdown=f.touchdown
+            end
+            -- The fast JumpDown (43.0.1) regains collision at animation
+            -- frame 34, often after just 22 updates. Check rate and landing
+            -- point continuity. Do not speed up the contact model.
+            if f.downFrame and f.downFrame<34 then
+                tracked.down,tracked.lx,tracked.ly=f.downFrame,f.landX,f.landY
+                if old and old.down and tracked.air>1 and old.lx==f.landX and old.ly==f.landY
+                    and f.downFrame>old.down and f.downFrame-old.down<=2 then
+                    tracked.startFrame=old.startFrame or old.down
+                    tracked.elapsed=(old.elapsed or 0)+1
+                    local rate=(f.downFrame-tracked.startFrame)/tracked.elapsed
+                    if tracked.elapsed>=4 and rate>=1.3 and rate<=1.7 then
+                        local left=math.ceil((34-f.downFrame)/rate)
+                        local reach=left*max(6,sqrt(f.vx*f.vx+f.vy*f.vy))+f.r
+                        if left<=10 and (f.x-f.landX)^2+(f.y-f.landY)^2<=reach*reach then
+                            f.touchdown={x=f.landX,y=f.landY,left=left}
+                        end
+                    end
+                end
+            end
+        end
         if f.targetable then
-            local tx,ty,lead = predict(f,p,b)
+            f.rollPath=f.roll and f.pathX and b.kind=="tears" and b.charge==0
+                and not (b.remote or b.risky or b.homing or b.wiz or b.analog or s.origin)
+            local model=leadModel[f.type]
+            if model and b.kind=="tears" and b.charge==0 and not b.risky and not b.remote
+                and not b.homing and not s.origin then
+                local speed2=f.vx*f.vx+f.vy*f.vy
+                if speed2>=1 and speed2<=100 then f.leadCurve=model[f.variant] end
+            end
+            local tx,ty,lead = predict(f,p,b,#s.foes==1)
             local d, miss = f.d,Aim.miss(tx-p.x,ty-p.y,b)
-            local clear = arena:line(p.x,p.y,f.x,f.y,b.spectral)
+            f.lineX,f.lineY=f.rollPath and tx or f.x,f.rollPath and ty or f.y
+            local clear = arena:line(p.x,p.y,f.lineX,f.lineY,b.spectral)
             local score = -0.11*d + 13*f.priority + (f.boss and 9 or 0)
             if b.remote and s.cursor then
                 local distance = sqrt((s.cursor.x-f.x)^2 + (s.cursor.y-f.y)^2)
@@ -150,6 +244,11 @@ function Aim.select(s, arena, mem)
                 end
             end
             if f.prefire then score=score+17 end
+            if f.sideBeam and clear and d<=b.range+f.r and not b.melee and not b.risky then
+                -- Damage the summoner while exposed. Nearby threats still
+                -- participate in avoidance and can take the immediate shot.
+                score=score+48
+            end
             if f.spawner and #s.foes>1 then
                 score=score+(clear and 33 or 14)+min(18,#s.foes*3)
             end
@@ -162,7 +261,7 @@ function Aim.select(s, arena, mem)
             if f.hp <= b.damage * 1.02 then score = score+(clear and d<b.range and 34 or 14) end
             if d < b.near + f.r then score = score + (b.risky and -34 or 29) end
             if miss <= f.r + 6 and clear then score = score+29 end
-            if f.id == mem.target then score = score + (mem.stale > 105 and -45 or 19) end
+            if f.id == mem.target and not f.relocated then score = score + (mem.stale > 105 and -45 or 19) end
             score = score - min(40,miss*0.31) + through(s,f)
             f.tx,f.ty,f.lead,f.clear = tx,ty,lead,clear
             if score > best then
@@ -174,27 +273,57 @@ function Aim.select(s, arena, mem)
     -- Do not penalize the next firing lane for that target's history.
     if mem.target and history[mem.target] and not mem.tracks[mem.target] then progress=true end
     mem.dry=progress and 0 or (mem.dry or 0)+1
+    -- Waiting through an invulnerable animation is not a failed lane.
+    -- Keep the original elapsed counter for diagnostics and baiting.
+    mem.exposedDry=target and not progress and (mem.exposedDry or 0)+1 or 0
     if not target and hidden then
         target = hidden
         target.tx,target.ty,target.lead = target.x,target.y,1
+        target.lineX,target.lineY=target.x,target.y
         -- A covered Host waits behind rocks until we offer it a line.
         -- Treat sight and vulnerability independently. Do not shoot a shell.
         target.bait=target.type==EntityType.ENTITY_HOST or (mem.dry>42 and not target.boss)
         target.clear=arena:line(p.x,p.y,target.x,target.y,false)
     end
     if target then
-        if target.id ~= mem.target or target.hp < (mem.hp or math.huge) then
+        if target.relocated then mem.badLane=nil end
+        if target.id ~= mem.target or target.relocated or target.hp < (mem.hp or math.huge) then
             mem.stale,mem.firingPoint = 0,nil
         else mem.stale = mem.stale+1 end
         mem.target,mem.hp = target.id,target.hp
         target.near = max(b.near, s.p.r + target.r + (b.melee and 5 or 15))
         if target.boom and not b.immune then target.near = max(109,target.near) end
         target.ideal = max(target.near+10,b.ideal)
-        target.single=target.targetable and singleTear(s)
-        if target.single and not b.fragile and not target.boss and (target.chaser or target.priority>0) then
+        target.straight=target.targetable and straightTears(s)
+        target.single=target.straight and not b.multi
+        -- A low-HP Lump can reappear several hundred units away. If a
+        -- long clear shot has not worked for several cooldowns, close the
+        -- gap instead of assuming the stat range is effective in practice.
+        if s.attackWindows and not s.boss and not s.urgent and target.straight and target.clear and target.stable>=6
+            and target.vx^2+target.vy^2<1 and target.d>220 and target.d<=b.range
+            and min(mem.exposedDry,mem.stale)>=max(3*b.delay,target.d/b.shotSpeed) then
+            target.engageRange=210
+        end
+        if target.straight and not b.fragile and not target.boss and (target.chaser or target.priority>0) then
             -- A slower player needs more time to get out of a shooter's line.
             local spacing=target.priority>0 and max(90,140-b.moveSpeed*4) or 100
             target.ideal=min(target.ideal,max(target.near+10,spacing))
+            if target.chaser and not s.urgent and not s.boss and not s.rush then
+                local close=true
+                for _,e in ipairs(s.foes) do
+                    if not e.chaser or e.boom or e.priority>0 then close=false break end
+                end
+                for _,h in ipairs(s.hazards) do
+                    if h.hazard~="body" then close=false break end
+                end
+                if close then
+                    target.near=s.p.r+target.r+25
+                    target.ideal=min(target.ideal,target.near+10)
+                end
+            end
+        end
+        if target.sideBeam and target.straight and not b.fragile then
+            target.ideal=max(target.near+15,min(118,target.ideal))
         end
         if target.bait and not b.risky then target.ideal=max(target.near+10,min(target.ideal,116)) end
         local approach=(s.p.x-target.x)*target.vx+(s.p.y-target.y)*target.vy
@@ -220,6 +349,7 @@ end
 -- open line. A brief shot at an exposed eye need not reset the route.
 function Aim.opportunity(s,focus)
     local b,p=s.build,s.origin or s.p
+    if s.clearBlock then return focus end
     if not focus or b.remote or b.analog or b.melee or b.steady or b.risky then return focus end
     local best,target=-math.huge,focus
     for _,f in ipairs(s.foes) do
@@ -273,6 +403,17 @@ function Aim.fire(s, arena, mem, f)
     local b = s.build
     if not f then return 0,0 end
     local from = (b.remote and s.cursor) or s.origin or s.p
+    if s.clearBlock then
+        local c=s.clearBlock
+        local u,v=direction(c.x-from.x,c.y-from.y,b)
+        if not safe(s,arena,u,v) then return 0,0 end
+        if b.charge>0 then
+            if mem.held>=b.charge then mem.held=0 return 0,0 end
+            mem.held=mem.held+1
+        end
+        return u,v
+    end
+    if s.seekingLane and not f.clear and b.kind=="tears" and b.charge==0 then return 0,0 end
     local x,y = f.tx-from.x,f.ty-from.y
     local sx,sy=direction(x,y,b)
     if not (b.focus or b.homing or b.remote or b.beam or b.melee) then
@@ -283,8 +424,8 @@ function Aim.fire(s, arena, mem, f)
     end
     if b.analog then sx,sy=direction(x,y,b) end
     local miss = Aim.miss(x,y,b)
-    local single=f.targetable and singleTear(s)
-    if single then
+    local straight=f.targetable and straightTears(s)
+    if straight then
         miss=tearMiss(from.x,from.y,s.launchX or from.vx,s.launchY or from.vy,f,b,0,sx,sy)
     end
     local width = f.r + (b.beam and 10 or 6) + (b.homing and 44 or 0)
@@ -318,14 +459,34 @@ function Aim.fire(s, arena, mem, f)
         return sx,sy
     end
     if not allowed or (b.risky and not aligned) or (b.accurate and not aligned and not b.shield) then return 0,0 end
+    -- Fire into the end of a long leap only if the tear will arrive
+    -- after touchdown and the same firing axis still has a clear line.
+    if f.touchdown and straightTears(s) and f.touchdown.left<=10 and s.p.fireDelay<1 then
+        local dx,dy=f.touchdown.x-from.x,f.touchdown.y-from.y
+        local along=dx*sx+dy*sy
+        local vx,vy=s.launchX or from.vx,s.launchY or from.vy
+        local flight=along/(b.shotSpeed+max(0,vx*sx+vy*sy))
+        local miss=abs((dx-vx*flight)*sy-(dy-vy*flight)*sx)
+        if along>0 and dx*dx+dy*dy<=b.range^2 and flight>=f.touchdown.left and miss<=f.r
+            and arena:line(from.x,from.y,f.touchdown.x,f.touchdown.y,b.spectral) then
+            return sx,sy
+        end
+    end
     -- With slow single tears the cooldown for a certain miss can be much
     -- longer than the final adjustment. Limit the wait to a few ticks.
     local wait=0
     -- A briefly exposed, passive target may close again before we realign.
     local finish=not f.chaser and f.priority==0 and f.hp<=b.damage
-    if single and not finish and f.d>52 and (not f.clear or not inRange or miss>width-2) then
+    if straight and not finish and f.d>52 and (not f.clear or not inRange or miss>width-2) then
         wait=min(8,b.delay-1)
-    elseif not single and b.kind=="tears" and b.delay>=7 and not b.steady and not b.homing
+        -- Save the cooldown while rounding cover. Never apply this to
+        -- short exposure windows, mobile targets or an active volley.
+        if f.priority>0 and not f.boss and #s.foes==1 and not s.urgent and f.vx==0 and f.vy==0
+            and (not f.clear or (s.launchX or 0)^2+(s.launchY or 0)^2>0.1)
+            and (not f.clear or not inRange or miss>width) then
+            wait=min(9,b.delay-1)
+        end
+    elseif not straight and b.kind=="tears" and b.delay>=7 and not b.steady and not b.homing
         and not b.revelation and not b.shield and not b.spread and not b.risky and f.targetable
         and (not f.chaser or (s.p.x-f.x)*f.vx+(s.p.y-f.y)*f.vy<f.d)
         and f.clear and inRange and not aligned and miss<width+33 and f.d>68 then
@@ -360,8 +521,12 @@ function Aim.cost(x,y,f,b,mark,vx,vy)
     local k = (b.homing and 0.52 or 1.18)
     local tolerance = min(26, f.r * 0.55)
     local value = (miss*0.22 + max(0,miss-tolerance)*0.78)*k + max(0,miss-f.r-5)*0.58
-        + max(0,f.near-d)*2.8 + max(0,d-b.range)*1.55
+        + max(0,f.near-d)*2.8 + max(0,d-(f.engageRange or b.range))*1.55
         + abs(d-f.ideal)*(b.melee and 0.95 or 0.38)
+    if f.sideBeam and not b.melee and not b.remote then
+        -- Set up a vertical shot before the next sideways attack.
+        value=value+min(180,abs(dx))*1.15
+    end
     if f.knight then
         local speed = sqrt(f.vx*f.vx+f.vy*f.vy)
         if speed > 0.3 then value = value + 0.55*(d+(dx*f.vx+dy*f.vy)/speed) end
@@ -373,7 +538,7 @@ function Aim.shotCost(x,y,vx,vy,f,b)
     local mark=f.nextShot
     local dx,dy=mark.x-x,mark.y-y
     if dx*dx+dy*dy>(b.range+f.r+18)^2 then return 45 end
-    if f.single then
+    if f.straight then
         -- Movement prediction uses double velocity. At release the caller
         -- already blended velocities across the input change.
         local scale=f.fireAt==0 and 0.48 or 0.60
@@ -382,5 +547,29 @@ function Aim.shotCost(x,y,vx,vy,f,b)
     end
     local miss=Aim.miss(dx-vx*mark.drift,dy-vy*mark.drift,b)
     return min(74,0.38*miss+max(0,miss-f.r-1)*1.8)
+end
+
+-- At the end of a dodge, estimate the next two ordinary shots while
+-- braking. Use the real cooldown and stop counting once the target dies.
+function Aim.followUp(s,a,f,x,y,vx,vy)
+    if not f or not f.straight or not f.fireAt then return 0 end
+    local b=s.build
+    local nextShot=max(0,s.p.fireDelay)
+    nextShot=nextShot+max(0,math.ceil((21-nextShot)/b.delay))*b.delay
+    local hits=0
+    for k=0,1 do
+        local at=nextShot+k*b.delay
+        local drag=0.775^(at-21)
+        local coast=(1-drag)*(0.728+0.272*0.775)/0.225
+        local u,v=x+vx*coast,y+vy*coast
+        local tx,ty=project(f,at)
+        if (u-tx)^2+(v-ty)^2<=(b.range+f.r)^2 and a:free(u,v,s.p.r)
+            and tearMiss(u,v,0.6*vx*drag,0.6*vy*drag,f,b,at)<=f.r+4
+            and a:line(u,v,tx,ty,b.spectral) then
+            hits=hits+1
+            if hits*b.damage>=f.hp then break end
+        end
+    end
+    return hits
 end
 return Aim

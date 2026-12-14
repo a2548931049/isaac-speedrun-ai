@@ -1,6 +1,7 @@
 local Resources = include("speedrun_ai.resources")
 local Blast = include("speedrun_ai.blast")
 local Arena = include("speedrun_ai.arena")
+local Crossing = include("speedrun_ai.crossing")
 local O = {}
 local R,K,C,G = RoomType,PickupVariant,CollectibleType,GridEntityType
 local max,min,abs,sqrt = math.max,math.min,math.abs,math.sqrt
@@ -13,6 +14,31 @@ local function protect(p)
         or v==K.PICKUP_OLDCHEST or v==K.PICKUP_HAUNTEDCHEST or v==K.PICKUP_ETERNALCHEST
         or v == K.PICKUP_SPIKEDCHEST or v == K.PICKUP_MIMICCHEST or v == K.PICKUP_LOCKEDCHEST
         or v == K.PICKUP_TAROTCARD or v == K.PICKUP_PILL or v == K.PICKUP_MEGACHEST
+end
+
+-- 7J0C DX4H t256. Stopping fire at close range cannot recall a tear
+-- already travelling toward TNT. Check the closest pass on this update.
+local function ignition(c,h)
+    local dx,dy=c.x-h.x,c.y-h.y
+    local speed=h.vx^2+h.vy^2
+    if speed<0.25 then return end
+    local t=(dx*h.vx+dy*h.vy)/speed
+    if t>=0 and t<=16 and (dx-t*h.vx)^2+(dy-t*h.vy)^2<(21+h.r)^2 then
+        return max(0,t-2-(21+h.r)/sqrt(speed))
+    end
+end
+
+local function warnBlast(s,c)
+    local first=math.huge
+    for _,h in ipairs(s.tears or {}) do first=min(first,ignition(c,h) or math.huge) end
+    for _,h in ipairs(s.hazards) do
+        if h.hazard=="shot" then first=min(first,ignition(c,h) or math.huge) end
+    end
+    if first<math.huge then
+        s.hazards[#s.hazards+1]={x=c.x,y=c.y,vx=0,vy=0,r=87,hazard="landing",
+            weight=1.7,safeFor=first,expires=first+9}
+        if (s.p.x-c.x)^2+(s.p.y-c.y)^2<170^2 then s.urgent=true end
+    end
 end
 
 -- A protected object's square may be the end of a path but not a shortcut.
@@ -39,6 +65,7 @@ function O.costs(s,a)
     for _,p in ipairs(s.loot) do
         if protect(p) then
             local h=guard(p,17)
+            h.pedestal=p.variant==K.PICKUP_COLLECTIBLE or p.price~=0 or p.group~=0
             if s.fight and (p.x-s.p.x)^2 + (p.y-s.p.y)^2 < 140^2 then
                 s.hazards[#s.hazards+1] = h
             end
@@ -52,6 +79,7 @@ function O.costs(s,a)
                 local h={x=c.x,y=c.y,vx=0,vy=0,r=18,hazard="barrel",weight=1.4}
                 s.hazards[#s.hazards+1]=h
                 s.tnt[#s.tnt+1]=h
+                warnBlast(s,c)
             end
         end
     end
@@ -78,59 +106,94 @@ local function allowed(m,key,now)
     return (m.ignore[key] or 0) <= now
 end
 
-local function lootGoal(s,a,tree,player,cfg,m)
+local function lootGoal(s,a,tree,player,cfg,m,destination)
     local best,choice = -math.huge,nil
     local top, rerollable = 0, false
     local offers={}
+    local back,direct
     m.ratings = {}
     for _,p in ipairs(s.loot) do
-        local value,score,reason = Resources.pickup(p,s,player,cfg)
         local i = a:index(p.x,p.y)
         local d = tree.dist[i]
+        local detour
+        local penny=s.stage>=5 and p.variant==K.PICKUP_COIN and p.sub==CoinSubType.COIN_PENNY
+        if cfg.route=="fast" and d and (p.variant==K.PICKUP_COLLECTIBLE or penny and destination) then
+            -- Share one reverse flood across offers and charge just the
+            -- extra walk to the intended exit.
+            if destination and not back then
+                direct=tree.dist[a:index(destination.x,destination.y)]
+                if direct then back=a:flood(destination.x,destination.y,tree.cost,nil,nil,true) end
+            end
+            local extra=back and back.dist[i] and max(0,d+back.dist[i]-direct)
+            if extra or not penny then detour=(extra or d)*40/s.build.moveSpeed end
+        end
+        local value,score,reason,estimate=Resources.pickup(p,s,player,cfg,detour)
         if score then
-            local rating={x=p.x,y=p.y,score=score,reason=reason,id=p.id}
+            local rating={x=p.x,y=p.y,score=score,reason=reason,id=p.id,estimate=estimate}
             if value and not d then rating.reason="路线受阻" end
             if cfg.logDecisions then
                 m.advice=m.advice or {}
                 local status=not value and "skip" or (d and "eligible" or "blocked")
-                local msg=("[Speedrun AI] Item %d price %d score %d %s %s"):format(
-                    p.sub,p.price,score,status,rating.reason)
+                local msg=("[Speedrun AI] Item %d price %d score %d %s %s at=%.0f,%.0f coins=%d keys=%d bombs=%d"):format(
+                    p.sub,p.price,score,status,rating.reason,p.x,p.y,
+                    player:GetNumCoins(),player:GetNumKeys(),player:GetNumBombs())
                 if m.advice[p.key]~=msg then
-                    Isaac.DebugString(msg)
+                    local detail=estimate and (" net=%d combat=%d survival=%d detour=%d acquisition=%d risk=%d"):format(
+                        estimate.net,estimate.combat,estimate.survival,estimate.detour,estimate.acquisition,estimate.risk) or ""
+                    local identity=p.probeKey and (" key="..p.probeKey.." group="..(p.group or 0)) or ""
+                    Isaac.DebugString(msg..detail..identity)
+                    -- Hand the recorder the actual estimate input, not a rounded HUD value.
+                    -- It runs inside the protected recorder callback only on a changed offer.
+                    p.sampleOffer={detour=detour,accepted=value~=nil}
                     m.advice[p.key]=msg
                 end
             end
             m.ratings[#m.ratings+1] = rating
-            if p.price == 0 and d and allowed(m,p.key,s.time)
-                and p.sub ~= C.COLLECTIBLE_POLAROID and p.sub ~= C.COLLECTIBLE_NEGATIVE then
-                rerollable,top = true,max(top,score)
+            if p.price==0 and (p.sub==C.COLLECTIBLE_POLAROID or p.sub==C.COLLECTIBLE_NEGATIVE) then
+                top=100
+            elseif p.price == 0 and d and allowed(m,p.key,s.time) then
+                -- A rejected active has a comparison score but cannot
+                -- improve this loadout. It must not veto an available D6.
+                rerollable,top = true,max(top,value and score or 0)
             end
         end
         -- Newly spawned boss drops may be untouchable for ~20 ticks.
         -- Approach now instead of walking into the next floor by mistake.
-        local important=score and score>=60 or p.variant==K.PICKUP_HEART and s.build.fragile
+        local important=score and (score>=60 or p.price==0 and value~=nil) or p.variant==K.PICKUP_HEART and s.build.fragile
             or p.variant==K.PICKUP_KEY and s.reserveKeys>0 and player:GetNumKeys()==0
+        if p.probeKey then
+            p.score,p.reason=score,reason
+            if not value then p.decision="REJECT"
+            elseif p.wait>(score and 60 or 30) then p.decision="WAIT"
+            elseif not d then p.decision="BLOCKED"
+            elseif d>=40 and not important then p.decision="DISTANCE"
+            elseif not allowed(m,p.key,s.time) then p.decision="COOLDOWN"
+            else p.decision="CANDIDATE" end
+        end
         if value and p.wait <= (score and 60 or 30) and d and (d<40 or important) and allowed(m,p.key,s.time) then
-            offers[#offers+1]={pick=p,d=d,reason=reason,value=value,score=score,important=important}
+            offers[#offers+1]={pick=p,d=d,reason=reason,value=value,score=score,important=important,estimate=estimate}
         end
     end
-    local purchase=Resources.shopping(offers,player:GetNumCoins(),s)
+    local purchase=Resources.shopping(offers,player:GetNumCoins(),s,player,cfg)
     for _,offer in ipairs(offers) do
         local p=offer.pick
         if p.price<=0 or purchase==offer then
             local value,score,d,reason=offer.value,offer.score,offer.d,offer.reason
-            local priority = value - min(offer.important and 46 or 90,d*(score and 1.2 or 3.5))
+            local penalty=score and 1.2 or 3.5
+            if p.variant==K.PICKUP_COIN and value>=50 then penalty=2.5 end
+            local priority = value - min(offer.important and 46 or 90,d*penalty)
             if p.group ~= 0 then priority = value - d*0.07 end
             if p.price>0 and priority>10 then priority=priority-3 end
             if p.price==0 and p.variant==K.PICKUP_COIN and s.roomType==R.ROOM_SHOP then priority=priority+85 end
             if p.price==0 and p.variant==K.PICKUP_HEART and s.build.fragile and value>=100 then priority=priority+64 end
             if m.key == p.key then priority = priority+3 end
+            if p.probeKey then p.priority=priority end
             if priority > best and priority > 10 then
                 best = priority
                 choice = node("pickup",p.key,p.x,p.y,score and "itemPickup" or "loot")
                 choice.entity,choice.reason,choice.price = p.id,reason,p.price
             end
-        end
+        elseif p.probeKey then p.decision="BUDGET" end
     end
     if rerollable and top < 48 and not m.rolled and not (choice and best>=100) and
         (s.roomType == R.ROOM_TREASURE or s.roomType == R.ROOM_BOSS or s.roomType == R.ROOM_ANGEL) then
@@ -169,9 +232,10 @@ end
 -- Coming back from a deal through the door directly above the trapdoor
 -- can leave the player inside its anti-accidental-entry area. Waiting on
 -- the trigger does not arm it. Walk to a reachable side tile first, then
--- approach again. Also recover if F7 was enabled on top of a closed exit.
+-- approach again. A newly spawned ending chest can likewise sit under
+-- the player without activating (GZA0 BMWS, t16691 to t16758).
 local function reenterExit(s,a,tree,m,g,fromDeal)
-    if g.type~="exit" then return g end
+    if g.type~="exit" and not (g.type=="end" and s.ending.variant==K.PICKUP_BIGCHEST) then return g end
     local p=s.p
     local d2=(p.x-g.x)^2+(p.y-g.y)^2
     local e=m.exitGuard
@@ -275,6 +339,19 @@ function O.retreat(s,a,m,cost)
     end
     e.seen=s.time
     e.untilTime=s.time+settle+8
+    -- A just-placed charge has time to move away from it. Match it at
+    -- placement, never extend this allowance to another nearby explosion.
+    if not e.id and e.started and s.time-e.started<=3 and #s.bombs==1 then
+        local b=s.bombs[1]
+        if not b.hunter and not b.fetus and b.age<=3 and (p.x-b.x)^2+(p.y-b.y)^2<42^2 then
+            e.id=b.id
+        end
+    end
+    if s.incoming and e.id then
+        for _,b in ipairs(s.bombs) do
+            if b.id==e.id then b.safeFor=max(0,26-(s.time-e.started)) end
+        end
+    end
     if e.checked and s.time-e.checked<3 then return end
     e.checked=s.time
     local function clearance(x,y)
@@ -326,6 +403,99 @@ local function obstacle(s,a,tree,player,cfg,m,rock,kind,approach)
     return path(a,tree,s.p,g)
 end
 
+-- A breakable can divide two timed lanes. Only the hypothetical route may
+-- cross both. The firing position must be reachable on ordinary safe ground.
+local function clearSpikeLane(s,a,tree,pass,target)
+    local shoot={}
+    for i,op in pairs(pass) do
+        if op.kind=="breakGrid" and op.cell.kind==G.GRID_POOP then shoot[i]=op end
+    end
+    if not next(shoot) then return nil end
+    local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed",shoot)
+    local i=trial.dist[target] and target
+    local rock
+    while i and i~=trial.start do
+        if shoot[i] then rock=shoot[i].cell end
+        i=trial.prev[i]
+    end
+    if not rock then return nil end
+    local best,dist=nil,math.huge
+    for _,dir in ipairs(a.dirs) do
+        for n=1,math.floor(s.build.range/40) do
+            local j=rock.i+n*dir
+            local c=a.cells[j]
+            if not c or c.shot or (tree.cost[j] or 0)>=1000 then break end
+            if not c.spikes and not c.trap and not c.blocked and not tree.cost[j]
+                and tree.dist[j] and tree.dist[j]<dist then
+                best,dist=c,tree.dist[j]
+            end
+        end
+    end
+    if not best then return nil end
+    local g=node("breakGrid","breakGrid:"..rock.i,best.x,best.y)
+    g.rockX,g.rockY=rock.x,rock.y
+    g.precise,g.ranged=true,true
+    return path(a,tree,s.p,g)
+end
+
+local function takeLane(s,a,tree,m,lane,before)
+    local stage=goalAt("stageSpikes",before)
+    if not lane.ready then
+        m.waiting=nil
+        return path(a,tree,s.p,stage)
+    end
+    if lane.wait>0 then
+        if not m.waiting or m.waiting.i~=before.i then m.waiting={i=before.i,at=s.time} end
+        local clock=m.spikeClock
+        if s.time-m.waiting.at>(clock.safe or 60)+(clock.raised or 60)+12 then return nil end
+        return {type="waitSpikes",key=stage.key,action="waitSpikes"}
+    end
+    local after=lane.after
+    m.waiting=nil
+    m.cross={x=after.x,y=after.y,i=after.i,untilTime=s.time+lane.duration+16,power=lane.power}
+    return path(a,a:flood(s.p.x,s.p.y,tree.cost,"timed"),s.p,goalAt("cross",after))
+end
+
+-- A takeover can start on a raised tile. Exit to the first safe square.
+-- For bends without a straight crossing, require a shared open interval.
+local function bentLane(s,a,room,tree,m,target)
+    local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed")
+    if not trial.dist[target] then return nil end
+    local reverse,i={},target
+    while i do
+        reverse[#reverse+1]=a.cells[i]
+        i=trial.prev[i]
+    end
+    local first,last
+    for j=#reverse,1,-1 do
+        if reverse[j].timed then first,last=first or j,j
+        elseif first then break end
+    end
+    if not first or last<=1 then return nil end
+    local before,after=reverse[first+1],reverse[last-1]
+    local duration=math.ceil(40*(first-last+2)/s.build.moveSpeed)+10
+    if before then
+        if abs(after.x-before.x)+abs(after.y-before.y)==40*(first-last+2)
+            and (after.x==before.x or after.y==before.y) then return nil end
+        local stage=goalAt("stageSpikes",before)
+        if (s.p.x-before.x)^2+(s.p.y-before.y)^2>8^2 or s.p.vx^2+s.p.vy^2>0.7 then
+            return path(a,tree,s.p,stage)
+        end
+        for j=first,last,-1 do
+            local tile=room:GetGridEntity(reverse[j].i)
+            if not tile or tile.State~=1 or tile:ToSpikes().Timeout<duration then
+                if not m.waiting or m.waiting.i~=before.i then m.waiting={i=before.i,at=s.time} end
+                local clock=m.spikeClock
+                if s.time-m.waiting.at>(clock.safe or 60)+(clock.raised or 60)+12 then return nil end
+                return {type="waitSpikes",key=stage.key,action="waitSpikes"}
+            end
+        end
+    end
+    m.waiting=nil
+    m.cross={x=after.x,y=after.y,i=after.i,untilTime=s.time+duration+16}
+    return path(a,trial,s.p,goalAt("cross",after))
+end
+
 -- Search a hypothetical route without mutating the live grid. A rock is
 -- eligible only if removing it is part of a complete route we can afford.
 -- Execute just the first obstacle, then look at the actual room again.
@@ -334,7 +504,27 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
     if tree.dist[target] or not a.cells[target] or a.cells[target].wall then return nil end
     local keys=player:HasGoldenKey() and math.huge or player:GetNumKeys()
     local bombs=player:HasGoldenBomb() and math.huge or player:GetNumBombs()
-    local reserve=(goal.locked or optional) and 1 or 0
+    local reserve=goal.keyCost or ((goal.locked or optional) and 1 or 0)
+    local function worthTrip(distance,risk)
+        if not optional or cfg.route~="fast" then return true end
+        local take,_,reason,estimate=Resources.collectible(goal,s,player,cfg,distance*40/s.build.moveSpeed,risk)
+        for _,rating in ipairs(m.ratings) do
+            if rating.id==goal.id then rating.reason,rating.estimate=reason,estimate end
+        end
+        return take~=nil
+    end
+    local lanes
+    if a.hasTimed then
+        lanes=Crossing.edges(s,a,room,m,tree.cost)
+        while next(lanes) do
+            local lane,stand,_,_,distance=a:affordable(tree.start,target,tree.cost,{},0,0,lanes)
+            if not lane then break end
+            if not worthTrip(distance,s.build.fragile and 48 or 12) then return nil end
+            local g=takeLane(s,a,tree,m,lane,stand)
+            if g then return g end
+            lane.rejected={[stand.i]=true}
+        end
+    end
     local canShoot=not s.build.risky and not s.build.remote
     local canBlast=canBomb(player,cfg) and #s.bombs==0
     local pass={}
@@ -360,191 +550,115 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
     if keys>reserve then
         for _,c in ipairs(a.locks) do add(c,"unlock",8) end
     end
-    local first,stand,needKeys,needBombs=nil,nil,0,0
-    if next(pass) then
-        local trial=a:flood(s.p.x,s.p.y,tree.cost,nil,pass)
-        local i=trial.dist[target] and target
-        while i and i~=trial.start do
-            local op=pass[i]
-            if op then
-                if op.kind=="unlock" then needKeys=needKeys+1 end
-                if op.kind=="bomb" then needBombs=needBombs+1 end
-                first,stand=op,a.cells[trial.prev[i]]
-            end
-            i=trial.prev[i]
-        end
-        if needKeys>max(0,keys-reserve) or needBombs>bombs then
-            first,stand,needKeys,needBombs=a:affordable(trial.start,target,tree.cost,pass,
-                max(0,keys-reserve),bombs)
-        end
-    end
-    if (not first or needKeys+needBombs>0) and cfg.autoPocket and not m.usedFlight and not a.flying
-        and player:GetCard(0)==Card.CARD_HANGED_MAN then
-        local air=Arena.new(room,true)
-        if air:flood(s.p.x,s.p.y,tree.cost).dist[target] then
-            return {key="flight",type="use",action="flight",use="pocket"}
-        end
-    end
-    if not first or needKeys>max(0,keys-reserve) or needBombs>bombs or not stand then return nil end
-    local c=first.cell
-    if first.kind=="tnt" then
-        local shot=Blast.firingSquare(s,a,tree,m,c)
-        if not shot and canBlast and needBombs<bombs and not m.bombed[c.i]
-            and not player:HasCollectible(C.COLLECTIBLE_FAST_BOMBS)
-            and not player:HasCollectible(C.COLLECTIBLE_MR_MEGA)
-            and not player:HasCollectible(C.COLLECTIBLE_HOT_BOMBS) then
-            local placement=Blast.fallback(s,a,tree,c)
-            if placement then
-                local g=node("bomb","tnt:"..c.i,placement.stand.x,placement.stand.y)
-                g.rock,g.escape,g.chain=c.i,placement.exit,placement.chain
-                return path(a,tree,s.p,g)
+    local function flight()
+        if cfg.autoPocket and not m.usedFlight and not a.flying
+            and player:GetCard(0)==Card.CARD_HANGED_MAN then
+            local air=Arena.new(room,true)
+            if air:flood(s.p.x,s.p.y,tree.cost).dist[target] then
+                return {key="flight",type="use",action="flight",use="pocket"}
             end
         end
-        if not shot then return nil end
-        local g=node("breakGrid","tnt:"..shot.barrel.i,shot.stand.x,shot.stand.y,"chain")
-        g.rockX,g.rockY=shot.barrel.x,shot.barrel.y
-        g.barrel,g.chain,g.exit,g.flight=shot.barrel.i,shot.chain,shot.exit,shot.flight
-        return path(a,tree,s.p,g)
     end
-    if first.kind=="unlock" then
-        local g=node("unlock","unlock:"..c.i,stand.x,stand.y)
-        g.nx,g.ny=(c.x-stand.x)/40,(c.y-stand.y)/40
-        return path(a,tree,s.p,g)
+    local function execute(first,stand,needBombs)
+        if first.kind=="cross" then return takeLane(s,a,tree,m,first,stand) end
+        local c=first.cell
+        if first.kind=="tnt" then
+            local shot=Blast.firingSquare(s,a,tree,m,c)
+            if not shot and canBlast and needBombs<bombs and not m.bombed[c.i]
+                and not player:HasCollectible(C.COLLECTIBLE_FAST_BOMBS)
+                and not player:HasCollectible(C.COLLECTIBLE_MR_MEGA)
+                and not player:HasCollectible(C.COLLECTIBLE_HOT_BOMBS) then
+                local placement=Blast.fallback(s,a,tree,c)
+                if placement then
+                    local g=node("bomb","tnt:"..c.i,placement.stand.x,placement.stand.y)
+                    g.rock,g.escape,g.chain=c.i,placement.exit,placement.chain
+                    return path(a,tree,s.p,g)
+                end
+            end
+            if not shot then return nil end
+            local g=node("breakGrid","tnt:"..shot.barrel.i,shot.stand.x,shot.stand.y,"chain")
+            g.rockX,g.rockY=shot.barrel.x,shot.barrel.y
+            g.barrel,g.chain,g.exit,g.flight=shot.barrel.i,shot.chain,shot.exit,shot.flight
+            return path(a,tree,s.p,g)
+        end
+        if first.kind=="unlock" then
+            local g=node("unlock","unlock:"..c.i,stand.x,stand.y)
+            g.nx,g.ny=(c.x-stand.x)/40,(c.y-stand.y)/40
+            return path(a,tree,s.p,g)
+        end
+        return obstacle(s,a,tree,player,cfg,m,c,first.kind,stand)
     end
-    return obstacle(s,a,tree,player,cfg,m,c,first.kind,stand)
+
+    -- A complete geometric path may have no safe retreat from its first
+    -- rock. Reject that approach only, then search the remaining ones.
+    while next(pass) do
+        local first,stand,k,b,distance=a:affordable(tree.start,target,tree.cost,pass,
+            max(0,keys-reserve),bombs,lanes)
+        if not first or not stand then break end
+        if not worthTrip(distance,k*12+b*24) then return nil end
+        if k+b>0 then
+            local air=flight()
+            if air then return air end
+        end
+        local g=execute(first,stand,b)
+        if g then return g end
+        first.rejected=first.rejected or {}
+        first.rejected[stand.i]=true
+    end
+    if a.hasTimed and canShoot and not s.build.melee then
+        local shot=clearSpikeLane(s,a,tree,pass,target)
+        if shot then return shot end
+    end
+    if a.hasTimed then
+        local g=bentLane(s,a,room,tree,m,target)
+        if g then return g end
+    end
+    return flight()
 end
 
-local function blockedReward(s,a,tree,room,player,cfg,m)
-    local best,score
+local function blockedReward(s,a,tree,player,cfg,m,access)
+    local ranked={}
     for _,pick in ipairs(s.loot) do
         local i=a:index(pick.x,pick.y)
         if pick.variant==K.PICKUP_COLLECTIBLE and pick.price==0 and a.cells[i]
             and not tree.dist[i] and allowed(m,pick.key,s.time) then
             local take,rating=Resources.collectible(pick,s,player,cfg)
-            if take and rating>=48 and (not score or rating>score) then
-                local g=openRoute(s,a,tree,room,player,cfg,m,pick,true)
-                if g then best,score=g,rating end
+            if take and rating>=48 then
+                ranked[#ranked+1]={pick=pick,score=rating}
             end
         end
     end
-    return best
-end
-
--- Compare the time the player's footprint enters and leaves each tile
--- with *that tile's* retracted interval. In a wave the last group can
--- still be raised when the player needs to leave the starting square.
-local function fitsWave(s,room,before,reverse,first,last,after,forecast)
-    local p,b=s.p,s.build
-    local dx,dy=(reverse[first].x-before.x)/40,(reverse[first].y-before.y)/40
-    local count=first-last+1
-    if after.x~=before.x+40*(count+1)*dx or after.y~=before.y+40*(count+1)*dy then
-        -- Turns require more braking room. Only use a shared safe window.
-        if forecast then return true end
-        local minimum=math.ceil(40*(count+1)/b.moveSpeed)+10
-        for j=first,last,-1 do
-            local tile=room:GetGridEntity(reverse[j].i)
-            if not tile or tile.State~=1 or tile:ToSpikes().Timeout<minimum then return false end
-        end
-        return true
+    -- Planning a crossing commits to its lane. Try the best eligible
+    -- pedestal first and stop as soon as one complete route is available.
+    table.sort(ranked,function(x,y)
+        if x.score~=y.score then return x.score>y.score end
+        return x.pick.id<y.pick.id
+    end)
+    for _,offer in ipairs(ranked) do
+        local way=access(offer.pick,true)
+        if way then return way end
     end
-    local v=p.vx*dx+p.vy*dy
-    local travel=(p.x-before.x)*dx+(p.y-before.y)*dy
-    if forecast then v,travel=0,0 end
-    local tick=0
-    local function reach(distance)
-        while travel<distance and tick<240 do
-            local nextV=0.775*v+0.1125*b.moveSpeed
-            travel=travel+1.456*v+0.544*nextV
-            v,tick=nextV,tick+1
-        end
-        return tick
-    end
-    -- Adjacent footprint intervals overlap. Calculate all arrival times
-    -- before checking the tail of the preceding tile.
-    local radius=20+min(14,max(8,p.r))
-    local enter,leave={},{}
-    for k=1,count do
-        enter[k]=reach(k*40-radius)
-        if k>=2 then leave[k-1]=reach((k-1)*40+radius) end
-    end
-    leave[count]=reach(count*40+radius)
-    local earliest,latest
-    for k=1,count do
-        local tile=room:GetGridEntity(reverse[first-k+1].i)
-        if not tile then return false end
-        local left=tile:ToSpikes().Timeout
-        local open=tile.State==1 and left-60 or left
-        local lo,hi=open+3-enter[k],open+56-leave[k]
-        if forecast then
-            -- Each interval is shorter than half a cycle. There is at most
-            -- one periodic copy that can overlap the current intersection.
-            if earliest then
-                local shift=math.ceil((earliest-hi)/120)*120
-                lo,hi=max(earliest,lo+shift),min(latest,hi+shift)
-            end
-            if lo>hi then return false end
-            earliest,latest=lo,hi
-        elseif lo>0 or hi<0 then return false end
-    end
-    return true
-end
-
-local function firstLane(a,trial,i)
-    if not trial.dist[i] then return nil end
-    local reverse={}
-    while i do
-        reverse[#reverse+1]=a.cells[i]
-        i=trial.prev[i]
-    end
-    local first,last
-    for j=#reverse,1,-1 do
-        if reverse[j].timed then
-            first,last=first or j,j
-        elseif first then break end
-    end
-    if not first or last <= 1 then return nil end
-    return reverse,first,last
-end
-
--- Stage outside the first lane. If no departure can work in an entire
--- cycle, try one different entrance before spending that cycle waiting.
-local function timedCrossing(s,a,room,tree,m,goal)
-    if not a.hasTimed or not goal then return nil end
-    local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed")
-    local i=a:index(goal.x,goal.y)
-    local reverse,first,last=firstLane(a,trial,i)
-    if not reverse then return nil end
-    local before,after=reverse[first+1],reverse[last-1]
-    if before then
-        if not fitsWave(s,room,before,reverse,first,last,after,true) then
-            local avoid=setmetatable({[reverse[first].i]=1000},{__index=tree.cost})
-            local alt=a:flood(s.p.x,s.p.y,avoid,"timed")
-            local cells,f,l=firstLane(a,alt,i)
-            if cells and cells[f+1] and fitsWave(s,room,cells[f+1],cells,f,l,cells[l-1],true) then
-                trial,reverse,first,last=alt,cells,f,l
-                before,after=cells[f+1],cells[l-1]
-            end
-        end
-        local stage=goalAt("stageSpikes",before)
-        local far=(s.p.x-before.x)^2+(s.p.y-before.y)^2>8^2 or s.p.vx^2+s.p.vy^2>0.7
-        if far then return path(a,tree,s.p,stage) end
-        if not fitsWave(s,room,before,reverse,first,last,after) then
-            if not m.waiting or m.waiting.i~=before.i then m.waiting={i=before.i,at=s.time} end
-            if s.time-m.waiting.at>132 then return nil end
-            return {type="waitSpikes",key=stage.key,action="waitSpikes"}
-        end
-    end
-    m.waiting=nil
-    m.cross={x=after.x,y=after.y,i=after.i,untilTime=s.time+90}
-    return path(a,trial,s.p,goalAt("cross",after))
 end
 
 function O.plan(s,a,room,player,cfg,m,route,cost)
     local p = s.p
     if (m.tightUntil or 0)>s.time then cost.tight=true end
     local tree = a:flood(p.x,p.y,cost)
-    local function access(g)
-        return timedCrossing(s,a,room,tree,m,g) or openRoute(s,a,tree,room,player,cfg,m,g,false)
+    local function access(g,optional)
+        return openRoute(s,a,tree,room,player,cfg,m,g,optional)
+    end
+    -- A safe dry detour can still be slower than an open timed gate.
+    -- Only compare when the grid path actually goes out of its way.
+    local function shortcut(g)
+        if not a.hasTimed or s.build.fragile or not g or not g.distance then return g end
+        local direct=abs(p.x-g.x)+abs(p.y-g.y)
+        if g.distance-direct<100 then return g end
+        local lanes=Crossing.edges(s,a,room,m,cost)
+        if next(lanes) then
+            local lane,stand,_,_,d=a:affordable(tree.start,a:index(g.x,g.y),cost,{},0,0,lanes)
+            if lane and d*40+40<g.distance then return takeLane(s,a,tree,m,lane,stand) or g end
+        end
+        return g
     end
     if m.cross then
         local d=(p.x-m.cross.x)^2+(p.y-m.cross.y)^2
@@ -561,49 +675,59 @@ function O.plan(s,a,room,player,cfg,m,route,cost)
     end
     m.escape = nil
     if s.clear and (s.ending or s.light or #a.exits>0) then route.exitRoom=route.current end
-    if s.ending and allowed(m,"end:"..s.ending.id,s.time) then
+    local function endingGoal()
         local finish=goalAt("end",s.ending,"finish")
-        if cfg.route=="fast" then
-            local target=path(a,tree,p,finish) or access(finish)
-            if target then return target end
-        end
+        local g=path(a,tree,p,finish) or access(finish)
+        if g then return reenterExit(s,a,tree,m,g,false) end
+    end
+    local canFinish=s.ending and allowed(m,"end:"..s.ending.id,s.time)
+    if cfg.route=="fast" and canFinish then
+        local ending=endingGoal()
+        if ending then return ending end
     end
     if (not s.clear or s.greed) and #a.plates > 0 then
         local blocked
         for _,c in ipairs(a.plates) do
             local plate = goalAt("plate",c)
             if allowed(m,plate.key,s.time) then
-                if path(a,tree,p,plate) then return plate end
+                if path(a,tree,p,plate) then return shortcut(plate) end
                 blocked=blocked or plate
             end
         end
         if blocked then return access(blocked) end
     end
     s.reserveKeys=route:reserveKeys(s.stage)
-    local loot = lootGoal(s,a,tree,player,cfg,m)
+    -- From the last normal treasure floor onward reserveKeys is nonzero
+    -- only while there is an unvisited treasure room on the current map.
+    s.build.treasureAhead=s.reserveKeys>0
+    local choices = route:choices(room,player,s,cfg)
+    local door = choices[1]
+    local loot = lootGoal(s,a,tree,player,cfg,m,s.ending or a.exits[1] or s.light or door)
     if loot then return loot end
     if #m.ratings > 0 then
-        local reward = blockedReward(s,a,tree,room,player,cfg,m)
+        local reward = blockedReward(s,a,tree,player,cfg,m,access)
         if reward then return reward end
     end
     if s.roomType == R.ROOM_BOSS and s.time - m.clearAt < 28 then return nil end
     local exit,blockedExit = exitGoal(s,a,tree,player,cfg,m)
-    local choices = route:choices(room,player,s,cfg)
-    local door = choices[1]
-    if s.ending and allowed(m,"end:"..s.ending.id,s.time) then
-        local target=goalAt("end",s.ending,"finish")
-        local finish=path(a,tree,p,target) or access(target)
-        if finish then return finish end
+    if canFinish and cfg.route~="fast" then
+        local ending=endingGoal()
+        if ending then return ending end
     end
     if door and (door.action == "angel" or door.action == "devil") and path(a,tree,p,door) then return door end
-    if exit then return reenterExit(s,a,tree,m,exit,m.fromDeal or route.previous==-1) end
+    if exit then
+        local g=reenterExit(s,a,tree,m,exit,m.fromDeal or route.previous==-1)
+        return g==exit and shortcut(g) or g
+    end
     if blockedExit then
         local way=access(blockedExit)
         if way then return way end
     end
     local reserve = (s.stage==6 and 5) or (s.stage==5 and 4) or (s.stage==4 and 2) or 0
     local surplus=player:HasGoldenBomb() or player:GetNumBombs()>reserve
-    if #a.rocks > 0 and (s.build.fragile or player:GetSoulHearts() < 6) then
+    -- A dying boss can still emit a volley after its last target vanishes.
+    -- Wait for the engine clear before taking an optional rock detour.
+    if s.clear and #a.rocks > 0 and (s.build.fragile or player:GetSoulHearts() < 6) then
         if cfg.autoPocket and player:GetCard(0) == Card.RUNE_HAGALAZ and not m.crushed then
             return {type="use",key="rune",action="rocks",use="pocket"}
         end
@@ -622,7 +746,7 @@ function O.plan(s,a,room,player,cfg,m,route,cost)
             return {type="use",key="tele",action=door.action,use="pocket"}
         end
     end
-    if door and path(a,tree,p,door) then return door end
+    if door and path(a,tree,p,door) then return shortcut(door) end
     if door then
         for _,alt in ipairs(choices) do
             if alt.dest==door.dest and alt.slot~=door.slot and alt.action==door.action
@@ -633,6 +757,16 @@ function O.plan(s,a,room,player,cfg,m,route,cost)
     end
     for _,alt in ipairs(choices) do
         if alt.action ~= "return" and path(a,tree,p,alt) then return alt end
+    end
+    if door then
+        local tried={[door.slot]=true}
+        for _,alt in ipairs(choices) do
+            if alt.action~="return" and not tried[alt.slot] then
+                tried[alt.slot]=true
+                local way=access(alt)
+                if way then return way end
+            end
+        end
     end
     -- Some rooms deliberately force a spike crossing. Only permit that
     -- after all normal paths and means of opening a path have failed.

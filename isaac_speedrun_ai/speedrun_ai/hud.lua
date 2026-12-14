@@ -54,7 +54,10 @@ function Hud.draw(state,cfg)
             local str = (rating.chosen and "> " or "")..tostring(rating.score)
             local x,y = pos.X,pos.Y-46
             label(str,x-#str*2.6,y,rating.chosen and 0.45 or 1,rating.score<32 and 0.47 or 1,0.58)
-            if state.details and (rating.chosen or #m.ratings==1) then caption(rating.reason,x,y-13,true) end
+            if state.details and (rating.chosen or #m.ratings==1) then
+                local net=rating.estimate and ("  预计%+d帧"):format(rating.estimate.net) or ""
+                caption(rating.reason..net,x,y-13,true)
+            end
         end
     end
 end

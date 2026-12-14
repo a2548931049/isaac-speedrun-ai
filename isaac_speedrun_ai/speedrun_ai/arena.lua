@@ -34,6 +34,7 @@ function Arena.new(room, flying)
         a.cells[i] = c
         if timed then a.hasTimed = true end
         if not wall then
+            if solid and kind==G.GRID_TNT then a.hasTnt=true end
             if kind==G.GRID_LOCK and blocked then a.locks[#a.locks+1]=c end
             if c.spikes then a.spikes[#a.spikes+1] = c end
             if kind == G.GRID_TRAPDOOR then a.exits[#a.exits + 1] = c end
@@ -50,6 +51,78 @@ function Arena.new(room, flying)
     end
     a.dirs = {1, a.width, -1, -a.width}
     return a
+end
+
+-- Distance to a junction where a lateral escape is possible. Flood
+-- once per arena snapshot. A single-file pit crossing has no sidestep.
+function Arena:turnSpace()
+    if self.junctions then return self.junctions end
+    local q,depth={},{}
+    local function open(c) return c and not (c.blocked or c.trap or c.spikes) end
+    for i=0,self.size-1 do
+        if open(self.cells[i]) then
+            local n=0
+            for _,step in ipairs(self.dirs) do
+                if open(self.cells[i+step]) then n=n+1 end
+            end
+            if n>=3 then q[#q+1],depth[i]=i,0 end
+        end
+    end
+    local head=1
+    while head<=#q do
+        local i=q[head]
+        for _,step in ipairs(self.dirs) do
+            local j=i+step
+            if depth[j]==nil and open(self.cells[j]) then
+                q[#q+1],depth[j]=j,depth[i]+1
+            end
+        end
+        head=head+1
+    end
+    self.junctions=depth
+    return depth
+end
+
+-- Trace the four firing axes backwards from the target. A rock ends
+-- an axis. Poop can be cleared on the axis or on the way to it.
+function Arena:firingLane(p,f,b,cost)
+    local origin=self.cells[self:index(f.x,f.y)]
+    if not origin or origin.wall or origin.shot then return end
+    local removable={}
+    for _,c in ipairs(self.obstacles) do
+        if c.kind==G.GRID_POOP and not cost[c.i] then removable[c.i]={cost=4} end
+    end
+    -- The shortest geometric path may go straight through the enemy
+    -- before reaching its far side. Exclude that approach in this flood.
+    local laneCost=setmetatable({[origin.i]=1000},{__index=cost})
+    local tree=self:flood(p.x,p.y,laneCost,nil,removable)
+    local best,goal,block=math.huge
+    for _,step in ipairs(self.dirs) do
+        local i,first,burden=origin.i,nil,0
+        for k=1,math.ceil(b.range/40) do
+            i=i+step
+            local c=self.cells[i]
+            if not c or c.wall or (c.shot and not removable[i]) then break end
+            if removable[i] then
+                first,burden=c,burden+4
+            elseif tree.dist[i] and not c.blocked and not c.spikes and not c.trap and not cost[i] then
+                local d=sqrt((c.x-f.x)^2+(c.y-f.y)^2)
+                local score=tree.dist[i]+burden+abs(d-f.ideal)/40
+                if d>=max(64,f.near) and d<=b.range and score<best then
+                    best,goal,block=score,c,first
+                end
+            end
+        end
+    end
+    if not goal then return end
+    local i=goal.i
+    while i and i~=tree.start do
+        local prev=tree.prev[i]
+        if removable[i] then goal,block=self.cells[prev],self.cells[i] end
+        i=prev
+    end
+    local x,y=self:waypoint(tree,p,goal.i)
+    if x then return {x=x,y=y,block=block,stand=goal,id=f.id} end
 end
 
 function Arena:index(x, y)
@@ -166,9 +239,9 @@ function Arena:flood(x, y, cost, risk, removable, reverse)
     return {start=start, prev=prev, dist=dist, cost=cost, risk=risk}
 end
 
--- Only called when the cheapest hypothetical path exceeds the budget.
--- A dearer arrival at the same cell is still useful if it saves a key or a bomb.
-function Arena:affordable(start,target,cost,pass,keys,bombs)
+-- Only for special routes. Earlier arrivals can wait on safe ground.
+-- Keep a later one if it saves a key or bomb needed beyond a merge.
+function Arena:affordable(start,target,cost,pass,keys,bombs,lanes)
     local root={i=start,d=0,k=0,b=0}
     local queue,front,head,best={root},{[start]={root}},1,nil
     local function retain(i,d,k,b)
@@ -186,30 +259,39 @@ function Arena:affordable(start,target,cost,pass,keys,bombs)
         front[i]=list
         return true
     end
+    local function offer(v,j,d,op)
+        if not d or best and d>=best.d then return end
+        if not v.first and op and op.rejected and op.rejected[v.i] then return end
+        local k=v.k+(op and op.kind=="unlock" and 1 or 0)
+        local b=v.b+(op and op.kind=="bomb" and 1 or 0)
+        if k>keys or b>bombs or not retain(j,d,k,b) then return end
+        local nextStep={i=j,d=d,k=k,b=b,first=v.first or op,stand=v.stand or (op and self.cells[v.i])}
+        front[j][#front[j]+1]=nextStep
+        if j==target then best=nextStep else queue[#queue+1]=nextStep end
+    end
     while head<=#queue do
         local v=queue[head]
         head=head+1
         local cell=self.cells[v.i]
         local extra=v.i==start and 0 or tileCost(cell,cost,pass)
-        if not v.skip and extra<1000 and (v.i==start or not cell.trap) then
+        if not v.skip and (not best or v.d<best.d) and extra<1000 and (v.i==start or not cell.trap) then
             for _,step in ipairs(self.dirs) do
                 local j=v.i+step
                 local c,op=self.cells[j],pass[j]
                 if c and (not c.blocked or op) and not c.spikes and abs(c.x-cell.x)<=41 then
-                    local k=v.k+(op and op.kind=="unlock" and 1 or 0)
-                    local b=v.b+(op and op.kind=="bomb" and 1 or 0)
                     local d=v.d+1+extra
                     if cost.flow and cost.flow[j]==-step then d=d+cost.against end
-                    if k<=keys and b<=bombs and (not best or d<best.d) and retain(j,d,k,b) then
-                        local nextStep={i=j,d=d,k=k,b=b,first=v.first or op,stand=v.stand or (op and cell)}
-                        front[j][#front[j]+1]=nextStep
-                        if j==target then best=nextStep else queue[#queue+1]=nextStep end
-                    end
+                    offer(v,j,d,op)
+                end
+            end
+            if lanes and lanes[v.i] then
+                for _,lane in ipairs(lanes[v.i]) do
+                    offer(v,lane.after.i,lane.arrival(v.d+extra),lane)
                 end
             end
         end
     end
-    if best then return best.first,best.stand,best.k,best.b end
+    if best then return best.first,best.stand,best.k,best.b,best.d end
 end
 
 -- Walk backward from the goal and choose the furthest visible waypoint.

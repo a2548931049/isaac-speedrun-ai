@@ -1,26 +1,31 @@
 -- Moving spike blocks follow the outline of a solid island even after the
 -- doors open. Forecast the corners rather than extending a tangent forever.
 local Patrol={}
+local Sipp=include("speedrun_ai.sipp")
 local abs,min,max,sqrt,floor=math.abs,math.min,math.max,math.sqrt,math.floor
 local horizon=32
 local function sign(n) return n<0 and -1 or 1 end
 local function solid(c) return not c or c.shot end
 
-local function forecast(h,a,previous)
+local function forecast(h,a,previous,marker,isSolid)
+    isSolid=isSolid or solid
     local x,y,vx,vy=h.x,h.y,h.vx,h.vy
     local dx,dy=0,0
-    if abs(vx)>abs(vy) then dx=sign(vx) else dy=sign(vy) end
+    if marker then dx,dy=marker.dx,marker.dy
+    elseif abs(vx)>abs(vy) then dx=sign(vx) else dy=sign(vy) end
     if vx*vx+vy*vy<0.1 and previous then dx,dy=previous.dx,previous.dy end
-    local c=a.cells[a:index(x,y)]
+    local c=marker and marker.cell or a.cells[a:index(x,y)]
     if not c then return end
     local forward=dx+dy*a.width
     local side=1
+    local fast=h.fastRoll
+    local drag,drive=fast and 0.68 or 0.6,fast and 3.4 or 3
     local track={dx=dx,dy=dy,side=side}
     local px,py={},{}
     h.pathX,h.pathY=px,py
     local past=(x-c.x)*dx+(y-c.y)*dy
-    if past>0.5 and (past>2.5 or abs(vx*dx+vy*dy)>5 or abs(vy*dx-vx*dy)>0.6)
-        and not solid(a.cells[c.i+forward]) then
+    if not marker and past>0.5 and (past>2.5 or abs(vx*dx+vy*dy)>5 or abs(vy*dx-vx*dy)>0.6)
+        and not isSolid(a.cells[c.i+forward]) then
         c=a.cells[c.i+forward]
     end
     for t=1,horizon do
@@ -28,12 +33,12 @@ local function forecast(h,a,previous)
         local turn=0
         if remain<=9.5 then
             local inward=side*(-dy+dx*a.width)
-            if not solid(a.cells[c.i+inward]) then turn=side
-            elseif solid(a.cells[c.i+forward]) then turn=-side end
+            if not isSolid(a.cells[c.i+inward]) then turn=side
+            elseif isSolid(a.cells[c.i+forward]) then turn=-side end
         end
         local brake=turn~=0 and remain>1 and abs(vx*dx+vy*dy)>5
         if brake then
-            vx,vy=0.6*vx,0.6*vy
+            vx,vy=drag*vx,drag*vy
         else
             if turn~=0 then
                 dx,dy=-turn*dy,turn*dx
@@ -41,16 +46,52 @@ local function forecast(h,a,previous)
             end
             if turn~=0 or remain<7.5 then
                 local nextCell=a.cells[c.i+forward]
-                if not solid(nextCell) then c=nextCell end
+                if not isSolid(nextCell) then c=nextCell end
             end
-            vx,vy=vx*0.6+3*dx,vy*0.6+3*dy
-            if dx==0 then vx=vx+(c.x-x)*0.42 end
-            if dy==0 then vy=vy+(c.y-y)*0.42 end
+            vx,vy=vx*drag+drive*dx,vy*drag+drive*dy
+            if dx==0 then vx=fast and vx*0.6+(c.x-x)*0.32 or vx+(c.x-x)*0.42 end
+            if dy==0 then vy=fast and vy*0.6+(c.y-y)*0.32 or vy+(c.y-y)*0.42 end
         end
         x,y=x+vx,y+vy
         px[t],py[t]=x,y
     end
     return track
+end
+
+-- Guts roll clockwise around rocks AND pits. The NPC supplies the next
+-- grid centre, except for one braking tick when I1 already points out of
+-- the corner. Reject unknown paths rather than inventing an island.
+local rollDirs={{0,1},{1,0},{0,-1},{-1,0}}
+local function rollSolid(c) return solid(c) or c.kind==GridEntityType.GRID_PIT end
+function Patrol.roll(h,a,old)
+    local dir=rollDirs[h.roll+1]
+    local dx,dy=dir[1],dir[2]
+    local x,y=h.markerX,h.markerY
+    if h.braking then
+        local c=a.cells[a:index(h.x,h.y)]
+        if not c or x~=0 or y~=0 then return end
+        x,y=c.x+40*dx,c.y+40*dy
+    end
+    local c=a.cells[a:index(x,y)]
+    local forward,inside=dx+dy*a.width,-dy+dx*a.width
+    local along=(x-h.x)*dx+(y-h.y)*dy
+    if rollSolid(c) or x~=c.x or y~=c.y or along<0 or along>48
+        or abs((x-h.x)*dy-(y-h.y)*dx)>10 or h.vx^2+h.vy^2>11^2 then return end
+    if not rollSolid(a.cells[c.i+inside]) and not rollSolid(a.cells[c.i-forward+inside]) then return end
+    -- A higher-HP roller in 0EEL 13BZ cruises at 10.6. Require two
+    -- matching samples and carry the estimate through one short corner.
+    -- A single knockback or a gap in observations is insufficient.
+    if old and old.type==h.type then
+        local speed=h.vx*dx+h.vy*dy
+        if speed>8.2 and old.vx*dx+old.vy*dy>8.2
+            and (h.x-old.x-h.vx)^2+(h.y-old.y-h.vy)^2<4 then
+            h.fastRoll=7
+        elseif old.fastRoll and old.fastRoll>1 then
+            h.fastRoll=old.fastRoll-1
+        end
+    end
+    if not h.fastRoll and h.vx^2+h.vy^2>8^2 then return end
+    forecast(h,a,nil,{dx=dx,dy=dy,cell=c},rollSolid)
 end
 
 function Patrol.prepare(s,a,m,cost)
@@ -93,6 +134,72 @@ local function remaining(a,field,i,x,y,g)
     return 40*d+((x-c.x)*(c.x-n.x)+(y-c.y)*(c.y-n.y))/40
 end
 
+-- Relative motion over one tick. A fast player and a block approaching
+-- diagonally can touch even when both sampled endpoints are clear.
+function Patrol.gap2(h,t,x,y,tx,ty)
+    local ax=x-(h.pathX and h.pathX[t-1] or h.x)
+    local ay=y-(h.pathY and h.pathY[t-1] or h.y)
+    local dx=tx-(h.pathX and h.pathX[t] or h.x)-ax
+    local dy=ty-(h.pathY and h.pathY[t] or h.y)-ay
+    local f=max(0,min(1,-(ax*dx+ay*dy)/max(0.001,dx*dx+dy*dy)))
+    return (ax+f*dx)^2+(ay+f*dy)^2
+end
+
+-- Pick an intermediate destination inside the forecast. Reserve time
+-- for a wait or a detour. The controller checks acceleration and braking
+-- separately and discards the plan on the next live observation.
+function Patrol.guide(s,a,cost,tree,start,goal,reverse)
+    local stride=math.ceil(40/s.build.moveSpeed)
+    local budget=max(1,horizon//stride-2)
+    local target=goal
+    if reverse then
+        target=start
+        for _=1,budget do
+            if not tree.prev[target] then break end
+            target=tree.prev[target]
+        end
+    else
+        local path={}
+        while target and target~=start do
+            path[#path+1]=target
+            target=tree.prev[target]
+        end
+        if not target then return end
+        target=path[max(1,#path-budget+1)]
+    end
+    if not target or target==start then return end
+    local function allowed(i)
+        local c=a.cells[i]
+        return not c.blocked and not c.spikes and not c.trap and (i==start or (cost[i] or 0)<10)
+    end
+    local radius=min(15,max(8,s.p.r))+4
+    local function clear(i,j,t,u)
+        local c,d=a.cells[i],a.cells[j]
+        local x,y=c.x,c.y
+        if i~=j and cost.guards and #cost.guards>0 and
+            not a:walkable(x,y,d.x,d.y,s.p.r,cost) then return false end
+        local steps=max(1,u-t)
+        local dx,dy=(d.x-x)/steps,(d.y-y)/steps
+        for _,h in ipairs(s.patrols) do
+            local rr=(h.r+radius)^2
+            if t==u then
+                local hx,hy=h.pathX and h.pathX[t] or h.x,h.pathY and h.pathY[t] or h.y
+                if (x-hx)^2+(y-hy)^2<rr then return false end
+            else
+                for k=1,steps do
+                    if Patrol.gap2(h,t+k,x+dx*(k-1),y+dy*(k-1),x+dx*k,y+dy*k)<rr then return false end
+                end
+            end
+        end
+        return true
+    end
+    local route=Sipp.find(a,start,target,horizon,stride,allowed,clear)
+    if not route or not route[2] then return end
+    local wait=route[2].depart
+    local c=a.cells[wait>0 and start or route[2].i]
+    return {x=c.x,y=c.y,wait=wait,arrival=route[#route].arrival}
+end
+
 -- Four ticks of travel with a fixed stick direction. Include inertia
 -- and wall sliding. A collision on the way costs more than any shortcut.
 local function step(s,a,g,cost,field,start,u,d,offset,r,margin)
@@ -122,6 +229,17 @@ local function step(s,a,g,cost,field,start,u,d,offset,r,margin)
             local dx,dy=tx-(h.pathX and h.pathX[t] or h.x),ty-(h.pathY and h.pathY[t] or h.y)
             local radius=r+h.r+3.5
             local gap2=dx*dx+dy*dy
+            -- The previous sample already carries its penalty. Only add
+            -- a missed physical collision, not a second braking margin.
+            local contact=r+h.r
+            if gap2>=radius^2 and gap2<(contact+28)^2 then
+                local ax=x-(h.pathX and h.pathX[t-1] or h.x)
+                local ay=y-(h.pathY and h.pathY[t-1] or h.y)
+                if ax*ax+ay*ay>=contact^2 then
+                    local swept=Patrol.gap2(h,t,x,y,tx,ty)
+                    if swept<contact^2 then gap2=swept end
+                end
+            end
             if gap2<(radius+margin)^2 then
                 local gap=sqrt(gap2)-radius
                 if gap<0 then loss=loss+(9000-220*gap)*(1-t/60) end
@@ -172,6 +290,20 @@ function Patrol.steer(s,a,m,g,cost,cfg)
         end
     end
     local best=front[1].first
+    -- If the local search predicts contact or is stalled, distinguish
+    -- an opening that is safe now from one that will be safe on arrival.
+    if front[1].loss>=1000 or (m.stuck or 0)>=4 then
+        local guide=Patrol.guide(s,a,cost,field,start,field.start,true)
+        if guide then
+            local score=math.huge
+            for _,v in ipairs(front) do
+                local dx,dy=guide.x-p.x,guide.y-p.y
+                local error=guide.wait>0 and (abs(v.first[1])+abs(v.first[2]))*40
+                    or -(v.first[1]*dx+v.first[2]*dy)
+                if v.score+error<score then best,score=v.first,v.score+error end
+            end
+        end
+    end
     m.patrolMove={key=g.key,time=s.time,x=best[1],y=best[2]}
     return best[1],best[2]
 end

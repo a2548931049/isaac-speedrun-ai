@@ -12,6 +12,93 @@ local function reset()
 end
 
 do
+    local Motion=include("speedrun_ai.motion")
+    local ai,p=reset()
+    world.entities={fakeEntity(E.ENTITY_GAPER,480,280)}
+    local f=ai:tick(Game(),p).target
+    local s,a=ai.frame,ai.arena
+    local free,hits=Motion.continuations(s,a,320,280,0,0,10,f)
+    check("Open space permits all eight continuations",free==8)
+    check("Predict two aligned attacks after a dodge",Aim.followUp(s,a,f,320,280,0,0)==2 and hits>0)
+    check("A blocked line loses both follow-up opportunities",Aim.followUp(s,a,f,320,180,0,0)==0)
+    local _,_,advance=Motion.continuations(s,a,320,280,0,0,10,nil,{x=560,y=280})
+    check("Recover toward an exit after dodging",advance>20)
+    s.hazards={{x=320,y=110,vx=0,vy=10,r=5,id=42,weight=1,hazard="shot"}}
+    s.time,s.urgent=3,true
+    Danger.prepare(s,{},cfg)
+    check("One projectile does not trigger extra combat search",not s.followThrough)
+    check("A later projectile closes previously open directions",Motion.continuations(s,a,320,280,0,0,10,f)<free)
+    for i=2,6 do
+        s.hazards[i]={x=320,y=400,vx=0,vy=i%2==0 and -10 or 10,r=5,id=i,weight=1,hazard="shot"}
+    end
+    Danger.prepare(s,{},cfg)
+    check("Expand under converging fire",s.followThrough)
+    s.time=4
+    Danger.prepare(s,{},cfg)
+    check("Skip expansion on intermediate frames",not s.followThrough)
+end
+
+-- Short probes anchored to XR76 7ZT1. Enemy paths between observations
+-- are interpolated assumptions, not a full reconstruction of the room.
+do
+    local movement=dofile(TEST_ROOT.."/bench/movement.lua")
+    local function foe(kind,x,y,vx,vy,hp)
+        local e=fakeEntity(kind,x,y)
+        e.HitPoints,e.Velocity=hp,Vector(vx,vy)
+        world.entities[#world.entities+1]=e
+        return e
+    end
+    local function run(ai,p,n,hazard,start)
+        local gap=math.huge
+        local room=world.room
+        room.blocks={}
+        for t=1,n do
+            world.time,room.frame=t,t
+            if t==start then hazard.Velocity=Vector(-7.6,-0.3) end
+            movement.step(p,ai:tick(Game(),p),room)
+            for _,e in ipairs(world.entities) do
+                local scale=e==hazard and e.Type==E.ENTITY_GURGLING and 0.5 or 1
+                e.Position=Vector(e.Position.X+scale*e.Velocity.X,e.Position.Y+scale*e.Velocity.Y)
+            end
+            if hazard then
+                gap=math.min(gap,math.sqrt((p.Position.X-hazard.Position.X)^2+(p.Position.Y-hazard.Position.Y)^2))
+            end
+        end
+        return gap
+    end
+    local ai,p=reset()
+    p.Position,p.Velocity=Vector(232,410),Vector(1.2,0)
+    local roll=foe(E.ENTITY_GURGLING,287,388,-10.6,-0.2,14.5)
+    roll.IsBoss=function() return true end
+    foe(E.ENTITY_GURGLING,245,331,2.3,3.7,7.5).IsBoss=roll.IsBoss
+    check("Keep an exit from a slower-than-reported charge at the bottom wall",run(ai,p,8,roll)>25)
+    ai,p=reset()
+    p.Position,p.Velocity,p.MaxFireDelay=Vector(92,267),Vector(-0.7,2.6),6.7
+    local needle=foe(E.ENTITY_NEEDLE,120,320,0,0,18)
+    needle.IsVulnerableEnemy=function() return false end
+    foe(E.ENTITY_MAW,125,195,-3.2,0.4,6)
+    check("Keep away from a stationary Needle while aiming elsewhere",run(ai,p,18,needle,12)>34)
+    ai,p=reset()
+    p.Position=Vector(92,392)
+    foe(E.ENTITY_GAPER,210,394,-4,0,10)
+    foe(E.ENTITY_GAPER,88,240,0,4,10)
+    run(ai,p,12)
+    check("Leave two walls behind when chased into a corner",p.Position.X>110 and p.Position.Y<370)
+    ai,p=reset()
+    world.room.kind=RoomType.ROOM_BOSS
+    p.Position=Vector(320,370)
+    for _,pos in ipairs({{320,425},{320,135},{55,280},{585,280}}) do
+        local hand=foe(E.ENTITY_MOM,pos[1],pos[2],0,0,645)
+        hand.IsVulnerableEnemy=function() return false end
+        hand.EntityCollisionClass=0
+    end
+    run(ai,p,5)
+    for _=1,20 do movement.step(p,{},world.room) end
+    check("Coast outside the initial stomp when controls are interrupted",
+        (p.Position.X-320)^2+(p.Position.Y-280)^2>60^2)
+end
+
+do
     local s={fight=true,time=1,p={x=320,y=280,r=10,vx=0,vy=0,inv=0},build={moveSpeed=9},hazards={}}
     for i=1,6 do
         s.hazards[i]={id=i,x=380,y=280,vx=-8,vy=0,r=5,hazard="shot",weight=1}

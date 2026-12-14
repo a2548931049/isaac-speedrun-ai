@@ -75,6 +75,17 @@ local function track(h,old)
     return turn,accel
 end
 
+-- Some straight shots travel half their reported velocity. Require two
+-- consecutive matching displacements on this shot, and drop the correction
+-- immediately on a turn, a scripted speed change or a missing observation.
+local function halfStep(h,old)
+    if not old or h.accelerating or h.changeIn then return false end
+    if (h.vx-old.vx)^2+(h.vy-old.vy)^2>0.001 then return false end
+    local speed2=h.vx^2+h.vy^2
+    local dx,dy=2*(h.x-old.x)-h.vx,2*(h.y-old.y)-h.vy
+    return speed2>=1 and dx*dx+dy*dy<=0.0025*speed2
+end
+
 local function segment(list,h,p,ax,ay,bx,by,t0,t,r,margin,weight,reach)
     local shape=h.hazard
     local bound=r+margin
@@ -114,6 +125,12 @@ end
 
 function Danger.prepare(s,mem,cfg)
     local p=s.p
+    -- CGWC 868X: a cooldown of 60 reached zero after 30 logic ticks.
+    -- Infer the unit from consecutive samples. A new hit, a gap or a
+    -- simulator that counts down by one must not inherit the conversion.
+    local inv=p.inv
+    if mem.invAt==s.time-1 and mem.inv-inv==2 then inv=inv/2 end
+    mem.invAt,mem.inv=s.time,p.inv
     local prev=mem.projectilesAt==s.time-1 and mem.projectiles or {}
     mem.projectiles,mem.projectilesAt={},s.time
     local base=(s.build.fragile and 15 or 11)*cfg.caution
@@ -121,6 +138,11 @@ function Danger.prepare(s,mem,cfg)
     local steps={{},{},{},{},{},{},{}}
     s.steps=steps
     s.volley,s.surrounded=pressure(s)
+    -- Do not interrupt productive firing lanes for parallel volleys.
+    local stalled=s.volley and (mem.dry or 0)>max(30,2*(s.build.delay or 0))
+    s.followThrough=s.urgent and s.time%3==0 and (s.surrounded or stalled or not s.fight)
+        and not s.hunter and not s.withdraw and not s.recovery and not s.mom
+    s.rush,s.chased=false,false
     local moving=0
     for _,h in ipairs(s.hazards) do
         local kind=h.hazard
@@ -129,6 +151,19 @@ function Danger.prepare(s,mem,cfg)
         local shot=kind=="shot"
         local r=h.r+p.r+(shot and 0.8 or 0)+(h.chaser and 5 or 0)
         local margin=solid and 4 or base+(h.chaser and 17 or contact and 5 or 0)
+        local dash=false
+        if contact and s.fight and not s.build.melee and not s.recovery and not s.withdraw then
+            -- A stationary Needle can start moving before the player can
+            -- brake. Keep space for the turn even while aiming elsewhere.
+            local burst=h.type==EntityType.ENTITY_NEEDLE or h.type==EntityType.ENTITY_GURGLING
+                or h.type==EntityType.ENTITY_GURDY_JR
+            if burst then
+                margin=max(margin,52*cfg.caution)
+                dash=h.vx*h.vx+h.vy*h.vy>=36
+            end
+            if burst or h.vx*h.vx+h.vy*h.vy>=36 then s.rush=true end
+            if h.chaser then s.chased=true end
+        end
         -- Preserve the physical hit radius, but allow narrow escape gaps.
         if shot and s.surrounded and r<22 then margin=base*8/11 end
         if kind=="barrel" then margin=87*cfg.caution end
@@ -139,12 +174,20 @@ function Danger.prepare(s,mem,cfg)
         if contact and h.boom and not s.build.immune and not s.build.melee and s.build.range>=120 then
             margin=max(margin,82*cfg.caution)
         end
-        local start=max(h.safeFor or 0,(solid or contact or h.grab) and 0 or p.inv-4)
+        local start=max(h.safeFor or 0,(solid or contact or h.grab) and 0 or inv-4)
         local vx,vy,ax,ay=h.vx,h.vy,h.x,h.y
         local turn,accel=0,1
-        if shot then
-            turn,accel=track(h,prev[h.id])
-            mem.projectiles[h.id]={vx=vx,vy=vy}
+        if shot or dash then
+            local old=prev[h.id]
+            if shot then turn,accel=track(h,old) end
+            local half=turn==0 and halfStep(h,old)
+            mem.projectiles[h.id]={x=h.x,y=h.y,vx=vx,vy=vy,half=half,kind=kind}
+            if half and old.half and old.kind==kind then
+                vx,vy,dash=vx*0.5,vy*0.5,false
+                if h.impact then
+                    h.impact.x,h.impact.y=h.x+vx*h.airTime,h.y+vy*h.airTime
+                end
+            end
         end
         if shot or kind=="beam" or kind=="ring" then moving=moving+1 end
         local cc,ss=cos(turn),sin(turn)
@@ -166,7 +209,7 @@ function Danger.prepare(s,mem,cfg)
             else bx,by=h.x+vx*t,h.y+vy*t end
             if t>start and (not h.expires or t0<h.expires) then
                 local w=h.weight
-                if contact and t<=p.inv-4 then w=w*0.09 end
+                if contact and t<=inv-4 then w=w*0.09 end
                 if h.fetus and h.age+t<8 then w=w*0.025 end
                 local radius=r
                 if h.hunter then
@@ -175,7 +218,13 @@ function Danger.prepare(s,mem,cfg)
                     radius=min(r,p.r+h.r*0.25+max(0,h.age+t-18)*1.65)
                     w=0.7*w
                 end
-                segment(steps[j],h,p,ax,ay,bx,by,t0,t,radius,margin,w,speed*min(14,t)+4)
+                segment(steps[j],h,p,ax,ay,bx,by,t0,t,radius,margin,w,speed*min(s.followThrough and 21 or 14,t)+4)
+                -- A charging enemy may cover only half the advertised
+                -- distance. Avoid cutting through the trailing part of its lane.
+                if dash and t<=11 then
+                    segment(steps[j],h,p,h.x+vx*t0*0.5,h.y+vy*t0*0.5,h.x+vx*t*0.5,h.y+vy*t*0.5,
+                        t0,t,radius+4,margin,w*0.75,speed*t+4)
+                end
             end
             ax,ay,t0=bx,by,t
         end
