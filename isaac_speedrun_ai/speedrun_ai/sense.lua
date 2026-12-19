@@ -17,7 +17,7 @@ local spawners = {
     [E.ENTITY_BABY_LONG_LEGS]=true, [E.ENTITY_NEST]=true, [E.ENTITY_PORTAL]=true,
 }
 local creep = {
-    [V.CREEP_RED]=1, [V.CREEP_GREEN]=1, [V.CREEP_YELLOW]=1, [V.CREEP_BLACK]=0.4,
+    [V.CREEP_RED]=1.55, [V.CREEP_GREEN]=1.55, [V.CREEP_YELLOW]=1.55, [V.CREEP_BLACK]=0.4,
     [V.CREEP_WHITE]=0.4, [V.CREEP_BROWN]=0.4, [V.CREEP_SLIPPERY_BROWN]=0.25,
 }
 local hostileEffects = {
@@ -60,7 +60,7 @@ local function danger(s, obj, kind, r, weight)
         s.hazards[#s.hazards+1] = obj
         if kind=="shot" or kind=="beam" or kind=="ring" then s.incoming=true end
         if kind == "beam" or kind == "ring" or (kind == "shot" and x*x+y*y < max(142,10*(speed+s.build.moveSpeed))^2)
-            or (x*x + y*y < (p.r + r + 22)^2 and (kind == "body" or kind == "blast" or kind == "pool")) then
+            or (x*x + y*y < (p.r + r + (not s.fight and kind == "body" and 62 or 22))^2 and (kind == "body" or kind == "blast" or kind == "pool")) then
             s.urgent = true
         end
     end
@@ -278,13 +278,14 @@ end
 local function wallAttack(s,e)
     local sp=e:GetSprite()
     local anim=sp:GetAnimation()
-    if not anim:find("^Attack") or e:HasMortalDamage() then return end
+    local lingering=e.Type==E.ENTITY_THE_THING and anim=="PutAway" and sp:GetFrame()<=12
+    if (not anim:find("^Attack") and not lingering) or e:HasMortalDamage() then return end
     local n=e:ToNPC()
     if not n or not n.V1 then return end
     local h=sample(e)
     local dx,dy=s.p.x-h.x,s.p.y-h.y
     local horizontal=math.abs(n.V1.X)>math.abs(n.V1.Y)
-    local length=e.Type==E.ENTITY_RAGE_CREEP and 1320 or 210
+    local length=e.Type==E.ENTITY_RAGE_CREEP and 1320 or 260
     if horizontal then h.dx,h.dy=0,dy>=0 and length or -length
     else h.dx,h.dy=dx>=0 and length or -length,0 end
     h.len2,h.turn,h.vx,h.vy=length^2,0,0,0
@@ -591,6 +592,7 @@ local function enemy(s, e, room)
             or (t==E.ENTITY_RAG_MEGA and f.variant==1) or (t==E.ENTITY_SPIDER and f.vx^2+f.vy^2>0.5)
             or (t==E.ENTITY_GURGLE and f.vx^2+f.vy^2>4)
             or (t==E.ENTITY_CAGE and f.vx^2+f.vy^2>36)
+            or t==E.ENTITY_RING_OF_FLIES
             or t==E.ENTITY_MOTER
         if t==E.ENTITY_LITTLE_HORN and f.variant==1 and f.d<185 and not s.build.melee
             and (not s.orb or f.d<s.orb.d) then
@@ -598,24 +600,29 @@ local function enemy(s, e, room)
         end
         f.crowds=f.erratic or t==E.ENTITY_FATTY or t==E.ENTITY_GURGLING
         if (t==E.ENTITY_DINGLE or t==E.ENTITY_SQUIRT) and f.variant<=1 and f.vx^2+f.vy^2>=7^2 then
-            -- DVEJ Z9P1 / s47_15: multi-dashes accelerate up to 17.5 units/tick.
+            -- DVEJ Z9P1 / s47_15 / s48_09: multi-dashes accelerate up to 17.5 (22.7 on Red Champion).
             -- Keep the initial heading and project full dash speed.
             local speed=sqrt(f.vx^2+f.vy^2)
-            local limit=max(speed,t==E.ENTITY_DINGLE and 17.6 or 17.0)
+            local champ=t==E.ENTITY_DINGLE and f.sub==2
+            local limit=max(speed,t==E.ENTITY_DINGLE and (champ and 22.8 or 17.6) or 17.0)
+            local accel=champ and 1.25 or 0.8
             f.pathX,f.pathY={},{}
             local distance=0
             for step=1,21 do
-                distance=distance+min(limit,speed+0.8*step)
+                distance=distance+min(limit,speed+accel*step)
                 f.pathX[step],f.pathY[step]=f.x+distance*f.vx/speed,f.y+distance*f.vy/speed
             end
             f.newSpeed=limit
-            if f.d<240 then s.urgent,s.chargeThreat=true,true end
+            if f.d<(champ and 275 or 240) then s.urgent,s.chargeThreat=true,true end
         end
         if f.crowds and f.d<190 then s.needSpace=true end
         if t==E.ENTITY_MOMS_HEART and f.variant==1 and not s.build.melee then s.heart=f end
         if s.attackWindows and t==E.ENTITY_SATAN and f.variant==0 and not s.build.melee then s.satan=f end
     end
-    if t==E.ENTITY_GEMINI and (f.variant==0 or f.variant==2) and f.collides then s.gemini=f end
+    if t==E.ENTITY_GEMINI and (f.variant<=2 or (s.attackWindows and (f.variant==10 or f.variant==11) and f.vx^2+f.vy^2>16))
+        and f.collides and (not s.gemini or f.d<s.gemini.d) then
+        s.gemini=f
+    end
     if s.attackWindows and t==E.ENTITY_CHUB and f.collides then
         local anim=e:GetSprite():GetAnimation()
         if anim:find("^WalkNormal") or anim:find("^WalkAttack") then
@@ -692,8 +699,11 @@ local function enemy(s, e, room)
         s.nearest = min(s.nearest, f.d)
     end
     if e.EntityCollisionClass ~= EntityCollisionClass.ENTCOLL_NONE and e.CollisionDamage > 0 then
-        local heavy = f.chaser or (t==E.ENTITY_GEMINI and f.variant~=12) or t==E.ENTITY_ARMYFLY
+        local heavy = f.chaser or (t==E.ENTITY_GEMINI and f.variant~=12) or t==E.ENTITY_ARMYFLY or t==E.ENTITY_RING_OF_FLIES
         danger(s,f,"body",min(82,f.r), heavy and 1.55 or 1)
+    elseif s.attackWindows and t==E.ENTITY_STONEY and f.collides then
+        -- s48_01: Stoney deals 0 contact damage yet physically shoves Isaac into shots.
+        danger(s,f,"slot",f.r+2,2)
     elseif s.attackWindows and f.collides and (f.boom or t==E.ENTITY_MULLIGAN and (f.variant==0 or f.variant==2))
         and not s.build.immune and not s.build.melee and s.build.range>=120 then
         -- 3Y1G KWJ4: no contact hazard was reported before a point-blank
@@ -751,11 +761,9 @@ local function projectile(s, e)
         -- A new fire can hurt on its spawn frame, before the next scan.
         h.r=max(h.r,17)
     end
-    if s.attackWindows and e.SpawnerType==E.ENTITY_MONSTRO and e.Variant==0
-        and not explosive and p.Height and p.Height< -48 and p.FallingAccel and p.FallingSpeed
+    if s.attackWindows and not explosive and p.Height and p.Height< -48 and p.FallingAccel and p.FallingSpeed
         and not p:HasProjectileFlags(ProjectileFlags.ANY_HEIGHT_ENTITY_HIT) then
-        -- High arcs can pass over an exit from the landing shadow.
-        -- Only defer the part comfortably above head height.
+        -- High arcs and ceiling rockfalls pass above head height until descent.
         local z,v=p.Height,p.FallingSpeed
         for t=1,14 do
             v=0.9*v+p.FallingAccel+0.1
@@ -763,6 +771,8 @@ local function projectile(s, e)
             if z>=-44 then break end
             h.safeFor=t-1
         end
+    elseif s.attackWindows and not explosive and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
+        h.safeFor=max(h.safeFor or 0,4)
     end
     danger(s,h,"shot",max(h.r,4) + (smart and 3 or 0) + (explosive and 13 or 0),explosive and 1.6 or 1)
     if s.attackWindows and explosive then
@@ -871,6 +881,12 @@ local function effect(s,e)
             s.black[#s.black+1]=h
         else
             danger(s,h,"pool",h.r,creep[v])
+            if s.attackWindows and e.SpawnerType==E.ENTITY_THE_THING and v==V.CREEP_RED
+                and (e.FrameCount or 99)<=6 then
+                h.creepAge=e.FrameCount or 0
+                s.creepFront=s.creepFront or {}
+                s.creepFront[#s.creepFront+1]=h
+            end
         end
     elseif hostileEffects[v] and not fromPlayer(e) then
         danger(s,sample(e),"fire",hostileEffects[v])
@@ -969,6 +985,30 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
         end
     end
     s.black=nil
+    if s.creepFront and #s.creepFront>=2 then
+        for _,head in ipairs(s.creepFront) do
+            if head.creepAge<=2 then
+                for _,prev in ipairs(s.creepFront) do
+                    local dt=prev.creepAge-head.creepAge
+                    if dt>=1 and dt<=3 then
+                        local dx,dy=head.x-prev.x,head.y-prev.y
+                        local d2=dx*dx+dy*dy
+                        if d2>=25^2 and d2<=52^2 then
+                            local sx=math.abs(dx)>math.abs(dy) and (dx>0 and 40 or -40) or 0
+                            local sy=sx==0 and (dy>0 and 40 or -40) or 0
+                            for k=1,3 do
+                                local wx,wy=head.x+k*sx,head.y+k*sy
+                                danger(s,{x=wx,y=wy,vx=0,vy=0,safeFor=max(0,2*k-2)},"landing",max(20,head.r),1.55)
+                                if (wx-s.p.x)^2+(wy-s.p.y)^2<95^2 then s.urgent=true end
+                            end
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    s.creepFront=nil
     -- Q6JD 0ZR8: a double Vis keeps both side beams past Timeout=0.
     -- Where the angle isn't available, require the opposing pair and
     -- a common source at its midpoint before removing a render offset.

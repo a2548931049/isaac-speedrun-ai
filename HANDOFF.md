@@ -1,6 +1,20 @@
-# Isaac Speedrun AI 1.1.48 交接
+# Isaac Speedrun AI 1.1.49 交接
 
 新对话先读 [阶段任务与当前进度](PROGRESS.md)。下文保留各版本的技术细节和历史记录。
+
+**2026-12-20 · 1.1.49 完成 s48/a48 实机反例逐帧归因、双子精修与三代同条件对照验证，测试已停止。** [本轮完整报告](docs/four-149/README.md) · [45 局三代加速筛选明细](docs/four-149/runs.csv) · [AI 1.1.49 包](dist/IsaacSpeedrunAI-1.1.49.zip)（SHA-256 `79cb3c3cc27eea92586e2b80110b10dc9bd0e4f622d95e20e1a6080071e2d14a`，Lua 指纹 `08ce46a620`）· [配套 7 倍训练场](dist/IsaacArena-0.1.4-AI-1.1.49.zip)（SHA-256 `c356179f8ca1e043d3e233f8bed20700cd61f6eacbe0c98606dd130cd7d379eb`）。
+
+- **安全与隔离状态**：本轮 2 批演武场（16 场）与 15 局 7 倍随机新局（`s49_01..15`）全部在隐藏 Win32 桌面 `IsaacTestDesktop`、存档只读与关闭 SteamCloud 条件下运行，游戏进程已全部退出，`.offline/eval149/originals.csv` 的 **91 份原文件哈希** 与 `modstate.csv` 的 **8 组模组开关** 每次运行前后 100% 一致（本机日常安装目录 `mods/isaac_speedrun_ai` 仍保持 1.1.47 原状未覆盖），已写入 `.offline/eval149/STOP`（实体目录通过 NTFS Junction 落盘于 `E:\C盘迁移\luoli-20261217\Isaac-test-history\eval149`；上一轮 `.offline/eval148/STOP` 保持未改动）。
+- **关键实机取证与改动**：
+  1. **无伤刚体与高空落石过滤（`sense.lua`）**：将 `CollisionDamage == 0`、`ENTCOLL_PLAYERONLY` 的 `302.0`（Stoney）建模为 `"slot"` 刚体阻挡（消除 `s48_01 / s48_13` 闪避时被顶回弹幕）；将 `Height < -48` 高空弹体的垂向落地 `safeFor` 计算泛化至所有非爆炸非全高度弹体（消除 `s48_04` `916.0` Bumbino 无碰撞天花板碎石误导角色撞向贴地横石）。
+  2. **推进毒液波与毒液权重修正（`sense.lua`）**：`304.0`（Blind Creep）在 `PutAway` 前 `12` 帧保持走廊预警，并根据新刷出的成对红毒液池沿推进向量外推未来 `+40 / +80 / +120` 像素 `"landing"` 区（`s48_14`）；将伤害型 `CREEP_RED / GREEN / YELLOW` 权重由 `1.0` 提至 `1.55`，对齐追兵本体权重（消除 `s48_12` 为躲飞虫外扩缓冲而踩进真毒液）。
+  3. **精英冲刺非对称脱离、飞蝇圆弧与清房永恒苍蝇（`sense.lua`, `forecast.lua`, `pilot.lua`, `objectives.lua`）**：红精英 `261.0.2` 冲刺速度上限提至 `22.8`（`dashPace = 21`），`prepareAttack` 在贴墙蓄力单侧净空不足时设置 `w.side` 朝向房间内侧引导（`s48_09` 回放最小间距 `-2.51 -> +103.99`）；`222.0` 新增绕 `TargetPosition` 圆弧轨道预测 `ringFly`（`s48_02 / s48_13`）；`96.0` 在 `follow` 清房态提前调用 `Forecast.prepare` 预热锚点角速度记忆并对锚点 `76` 像素内网格加价绕行（`s48_15`）。
+  4. **双子软顶、Steven 追击与 L 房边界墙 `localSpan`（`twins.lua`, `motion.lua`, `arena.lua`）**：`Twins.approach` 在 `79.2` 已处 `< 60` 像素墙带时禁止反向锁死 `s.ghost`，并将 `s.ghost` 单步惩罚封顶为 `80 * min(3.2, max(0, 4 - gap))^2`（`<= 819`）；`79.1`（Steven）及高速 `79.10 / 79.11` 纳入 `s.pursuit`（`s48_10`）；`Arena:localSpan` 仅检测 2 格内真实墙壁 `z.wall`（兼顾 L 房内凹墙夹角与 `guts / blocked / recovery` 室内岩石射击轴线零减速）。
+- **离线门禁与 7 倍实机结果边界**：965 处枚举检查、1,190 条 Lua 断言（新增 `tests/67_live149.lua`）、89 项 Python 工具测试全过；`4,006` 对 `lab` 通过 `--gate performance`（0 新增失败、0 新增受击、0 超阈值变慢，38 组耗时全数 `0/0/N` 对齐）；`twins-60` `872 -> 897 / 1,024`（`+25 / -0`），`twins-entry/slide/pulse` `975 -> 984 / 1,152`（`+10 / -1`，保留 `#1064`），`attacks` `216 -> 216`（0 退步），`s48` `IR2` 回放接触 `4 -> 3`（0 退步）。7 倍 `IsaacArena` `2a / 5.3321` 16 场保持 `16/16` 清房、受击 `30 -> 18`（`-40%`）、全程无伤 `3/16 (18.8%) -> 7/16 (43.8%)`；7 倍随机新局筛选（目标 `7x`，实测 `2.50x`）首层普通房 `15/15 (100%)` 零伤、无伤进三层 `7/15 -> 9/15 (60.0%)`、无伤抵三层首领或四层 `5/15 -> 7/15 (46.7%)`、无伤进四层 `4/15 (26.7%)`、中位无伤帧 `4,256 -> 4,665`。上述加速数据不折算为原速达标率；下一轮优先攻克 `1.471` 刚进房双连 `GRID_SPIKES_ONOFF` 盲周期过桥（`s49_15`）及首领专项（`63.0`、`79.0`、`237.2`、`261.1`、`28.2`）。
+
+---
+
+## 1.1.48 历史交接
 
 **2026-12-20 · 1.1.48 完成 7 倍实机校准、软势场重构与同条件成长验证，测试已停止。** [本轮完整报告](docs/four-148/README.md) · [30 局加速筛选明细](docs/four-148/runs.csv) · [AI 1.1.48 包](dist/IsaacSpeedrunAI-1.1.48.zip)（SHA-256 `ba4a1dae04b2daacbb9d8f33579c10134d766456466f46b29b860d67783a0162`，Lua 指纹 `cbf4924692`）· [配套 7 倍训练场](dist/IsaacArena-0.1.4-AI-1.1.48.zip)（SHA-256 `0b7404c6b9f948d0e6a6228f7a6980b9045896d234252969add422973b84fc72`）。
 

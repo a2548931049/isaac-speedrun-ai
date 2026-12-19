@@ -3,6 +3,7 @@ local Sense = include("speedrun_ai.sense")
 local Arena = include("speedrun_ai.arena")
 local Route = include("speedrun_ai.route")
 local Motion = include("speedrun_ai.motion")
+local Forecast = include("speedrun_ai.forecast")
 local Objectives = include("speedrun_ai.objectives")
 local Resources = include("speedrun_ai.resources")
 local Blast = include("speedrun_ai.blast")
@@ -222,6 +223,11 @@ function Pilot:tick(game, player)
     Crossing.observeClear(s,self.arena,room,m)
     local cost = Objectives.costs(s,self.arena)
     if #s.patrols>0 then Patrol.prepare(s,self.arena,m,cost) end
+    if not s.fight and #s.hazards>0 then
+        for _,h in ipairs(s.hazards) do
+            if h.anchorX then Forecast.prepare(s,m,self.arena) break end
+        end
+    end
     motionHistory(m,s)
     local c
     if s.fight then

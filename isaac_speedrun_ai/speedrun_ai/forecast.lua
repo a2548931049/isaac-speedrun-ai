@@ -24,7 +24,7 @@ local cues={
 function Forecast.needs(t)
     return cues[t]~=nil or t==E.ENTITY_SISTERS_VIS or t==E.ENTITY_CONJOINED_FATTY
         or t==E.ENTITY_FAT_SACK or t==E.ENTITY_ETERNALFLY or t==E.ENTITY_WIDOW
-        or t==E.ENTITY_REAP_CREEP
+        or t==E.ENTITY_REAP_CREEP or t==E.ENTITY_RING_OF_FLIES
 end
 
 function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
@@ -34,8 +34,11 @@ function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
         local cue=profile[anim]
         if cue and f.variant==0 and frame and frame>=0 and frame<=cue.last
             and (not cue.pace or f.vx^2+f.vy^2<8^2) then
-            f.releaseIn,f.dashPace,f.spread,f.column=cue.release-frame,cue.pace,cue.spread,cue.column
-            f.windupLead=cue.lead
+            local pace=cue.pace
+            local lead=cue.lead
+            if f.type==E.ENTITY_DINGLE and f.sub==2 and pace then pace,lead=21,4 end
+            f.releaseIn,f.dashPace,f.spread,f.column=cue.release-frame,pace,cue.spread,cue.column
+            f.windupLead=lead
         end
         return
     end
@@ -48,7 +51,7 @@ function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
     if f.type==E.ENTITY_ETERNALFLY then
         -- Unattached flies may circle a grid object with zero velocity.
         -- A child attached to an NPC already has a separate relative model.
-        if not attached and not f.orbit and x>0 and y>0 then f.anchorX,f.anchorY=x,y end
+        if not attached and not f.orbit and x>0 and y>0 then f.anchorX,f.anchorY,f.newSpeed=x,y,4.5 end
     elseif f.type==E.ENTITY_SISTERS_VIS and anim=="LaserStartSide" and abs(x)>1 then
         -- TargetPosition is a relative vector, the final beam is horizontal.
         f.beamX,f.beamY,f.warn=x>0 and 1 or -1,0,max(0,40-frame)
@@ -63,6 +66,8 @@ function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
         (anim=="Jump" or (anim=="Land" and frame<=6)) then
         f.splashX,f.splashY=x,y
         f.splashIn=max(0,(anim=="Jump" and 35 or 5)-frame)
+    elseif f.type==E.ENTITY_RING_OF_FLIES and x>0 and y>0 then
+        f.ringX,f.ringY=x,y
     end
 end
 
@@ -137,6 +142,34 @@ local function orbit(s,h,old)
     return sample
 end
 
+-- Ring of Flies (222.0) revolves rapidly around a drifting TargetPosition
+-- centre. Linear tangent extrapolation misses its inward curvature.
+local function ringFly(s,h,old)
+    local rx,ry=h.x-h.ringX,h.y-h.ringY
+    local r=sqrt(rx*rx+ry*ry)
+    local sample={cx=h.ringX,cy=h.ringY}
+    if r<16 or r>140 then return sample end
+    local vcx,vcy=0,0
+    if old then
+        local dx,dy=h.ringX-old.cx,h.ringY-old.cy
+        if dx*dx+dy*dy<=36 then vcx,vcy=dx,dy end
+    end
+    local ux,uy=h.vx-vcx,h.vy-vcy
+    local omega=(rx*uy-ry*ux)/(r*r)
+    if abs(omega)<0.025 or abs(omega)>0.22 then return sample end
+    h.pathX,h.pathY={},{}
+    for t=1,21 do
+        local c,k=cos(omega*t),sin(omega*t)
+        local px=h.ringX+vcx*t+rx*c-ry*k
+        local py=h.ringY+vcy*t+rx*k+ry*c
+        h.pathX[t],h.pathY[t]=px,py
+        if t<=12 and (s.p.x-px)^2+(s.p.y-py)^2<(h.r+s.p.r+24)^2 then
+            s.urgent,s.chargeThreat=true,true
+        end
+    end
+    return sample
+end
+
 -- Some beams translate with their parent while reporting zero velocity.
 -- Use two consistent perpendicular displacements. Never infer translation
 -- from a rotating beam, a pooled ID that reset its timer or a single snap.
@@ -164,7 +197,7 @@ end
 -- Until launch, the direction of a targeted dash can still change. Favour
 -- a lateral exit from the current bearing, without adding a fictitious hit.
 -- A scatter with no observed aim point instead needs space on all sides.
-local function prepareAttack(s,f)
+local function prepareAttack(s,f,arena)
     if not f.collides or s.p.inv>0 or (f.spread and s.build.flying) then return end
     local p=s.p
     local dx,dy=p.x-f.x,p.y-f.y
@@ -186,17 +219,27 @@ local function prepareAttack(s,f)
     -- Start steering sooner without changing the expected arrival time.
     local lead=f.windupLead or 0
     if eta>18+lead or (f.spread and d>radius+70) then return end
-    local sweep
+    local sweep,side
     if f.column then
         -- Until the ray exists, favour leaving the path of a sliding
         -- emitter. Do not create a laser or infer a hit from its sprite.
         if dy<=0 or abs(f.vx)<1 or abs(f.vx)<abs(f.vy) then return end
         sweep=f.vx*min(8,eta)
         if dx<min(0,sweep)-radius-50 or dx>max(0,sweep)+radius+50 then return end
+    elseif arena and f.dashPace and not f.spread then
+        local nx,ny=dx/d,dy/d
+        local reach=radius+10
+        local left,right=arena.x0+20+p.r,arena.x0+(arena.width-1)*40-20-p.r
+        local top,bottom=arena.y0+20+p.r,arena.y0+(arena.size/arena.width-1)*40-20-p.r
+        local function inBounds(ux,uy) return ux>=left and ux<=right and uy>=top and uy<=bottom end
+        local posOk=inBounds(f.x+reach*ny,f.y-reach*nx)
+        local negOk=inBounds(f.x-reach*ny,f.y+reach*nx)
+        if posOk and not negOk then side=1
+        elseif negOk and not posOk then side=-1 end
     end
     local a=s.preparing or {}
     s.preparing=a
-    a[#a+1]={x=f.x,y=f.y,nx=dx/d,ny=dy/d,r=radius,at=eta,lead=lead,spread=f.spread,reserve=reserve,sweep=sweep}
+    a[#a+1]={x=f.x,y=f.y,nx=dx/d,ny=dy/d,r=radius,at=eta,lead=lead,spread=f.spread,reserve=reserve,sweep=sweep,side=side}
     if d<radius+30 or f.dashPace or sweep then s.urgent,s.chargeThreat=true,true end
 end
 
@@ -204,7 +247,8 @@ function Forecast.cost(warnings,x,y,t)
     local total=0
     for _,w in ipairs(warnings) do
         local dx,dy=x-w.x,y-w.y
-        local gap=w.spread and sqrt(dx*dx+dy*dy) or abs(dx*w.ny-dy*w.nx)
+        local cross=dx*w.ny-dy*w.nx
+        local gap=w.spread and sqrt(dx*dx+dy*dy) or (w.side and w.side*cross or abs(cross))
         if w.sweep then gap=abs(dx-w.sweep) end
         local short=max(0,w.r-gap)
         -- Retain a gradient inside the scatter radius. A saturated penalty
@@ -315,23 +359,30 @@ local function fastDash(s,f)
     if speed<7.5 then return end
     local nx,ny=f.vx/speed,f.vy/speed
     local dx,dy=s.p.x-f.x,s.p.y-f.y
+    local span=speed>=16 and 325 or 285
     local along=dx*nx+dy*ny
-    if along<=0 or along>=285 or abs(dx*ny-dy*nx)>s.p.r+f.r+36 then return end
+    if along<=0 or along>=span or abs(dx*ny-dy*nx)>s.p.r+f.r+36 then return end
     s.bombLanes=s.bombLanes or {}
-    s.bombLanes[#s.bombLanes+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=s.p.r+f.r+22,span=285}
+    s.bombLanes[#s.bombLanes+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=s.p.r+f.r+22,span=span}
     s.urgent,s.chargeThreat=true,true
 end
 
 function Forecast.prepare(s,mem,arena)
+    if s.forecasted then return end
+    s.forecasted=true
     Forecast.bombs(s)
     local prev=mem.anchorAt==s.time-1 and mem.anchors
+    local rings=mem.ringAt==s.time-1 and mem.rings
     local beams=mem.slideAt==s.time-1 and mem.slides
-    mem.anchors,mem.anchorAt,mem.slides,mem.slideAt=nil,nil,nil,nil
+    mem.anchors,mem.anchorAt,mem.rings,mem.ringAt,mem.slides,mem.slideAt=nil,nil,nil,nil,nil,nil
     if not s.attackWindows then return end
     for _,h in ipairs(s.hazards) do
         if h.anchorX and h.hazard=="body" and not h.orbit then
             mem.anchors,mem.anchorAt=mem.anchors or {},s.time
             mem.anchors[h.id]=orbit(s,h,prev and prev[h.id])
+        elseif h.ringX and h.hazard=="body" then
+            mem.rings,mem.ringAt=mem.rings or {},s.time
+            mem.rings[h.id]=ringFly(s,h,rings and rings[h.id])
         elseif h.hazard=="beam" and h.type==E.ENTITY_LASER and h.id and not h.steered
             and h.turn==0 and (h.beamTimeout or 0)>0 and h.vx^2+h.vy^2<0.01 then
             mem.slides,mem.slideAt=mem.slides or {},s.time
@@ -342,7 +393,7 @@ function Forecast.prepare(s,mem,arena)
         if f.type==E.ENTITY_LEECH and f.variant==1 then explosiveLeech(s,f,arena)
         elseif (f.type==E.ENTITY_DINGLE or f.type==E.ENTITY_SQUIRT) and f.variant<=1 then fastDash(s,f) end
         if f.releaseIn then
-            prepareAttack(s,f)
+            prepareAttack(s,f,arena)
         elseif f.jumpFrame then
             -- The second variant obeys the same acceleration as 100.0 but
             -- can hit the outside wall before touching down.

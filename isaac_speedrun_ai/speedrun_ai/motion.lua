@@ -383,7 +383,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         if s.ghost and j<=3 then
             local h=s.ghost
             local gap=s.ghostSide*(v-h.y-t*h.vy)-p.r-19
-            loss=loss+80*max(0,4-gap)^2
+            loss=loss+80*min(3.2,max(0,4-gap))^2
         end
         if s.preparing and (j==3 or j==6) then
             loss=loss+Forecast.cost(s.preparing,u,v,t)
@@ -536,8 +536,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     if s.rush and not s.chargeThreat then loss=loss+retreatCost(arena,x,y,p.r) end
     if s.pockets and not point and not surrounded and not s.coverX and not s.bloat and not s.touchdown then
         local pk=s.pockets[arena:index(x,y)] or 120
-        local dx=min(x-arena.x0,arena.x0+(arena.width-1)*40-x)-20-p.r
-        local dy=min(y-arena.y0,arena.y0+(arena.size/arena.width-1)*40-y)-20-p.r
+        local dx,dy=arena:localSpan(x,y,p.r)
         local corner=max(0,70-max(dx,dy))
         local scale=s.chargeThreat and 0.65 or 1
         loss=loss+scale*(pk+1.65*corner)+(not s.volley and not s.chargeThreat and 0.55*max(0,36-min(dx,dy)) or 0)
@@ -1120,7 +1119,7 @@ function Motion.combat(s,arena,mem,cost,cfg)
     if s.attackWindows and twin and twin.d<180 and not s.build.melee and s.p.inv<12 then
         local speed=sqrt(twin.vx^2+twin.vy^2)
         if speed>3 then
-            twin.pace=max(twin.variant==2 and 6.6 or 6.2,speed)
+            twin.pace=max(twin.variant>=1 and 6.6 or 6.2,speed)
             s.pursuit=twin
         end
     end

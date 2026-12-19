@@ -137,6 +137,21 @@ function Arena:pocketMap(avoid)
     return pockets
 end
 
+-- Local wall clearance along X and Y (up to 2 tiles), so L-rooms and
+-- narrow closets get the same sub-tile corner pinch as 1x1 outer walls
+-- without pushing firing lanes away from interior rocks.
+function Arena:localSpan(x,y,r)
+    local i=self:index(x,y)
+    local cells,c,w=self.cells,self.cells[i],self.width
+    if not c then return 0,0 end
+    local function wall(j) local z=cells[j] return not z or abs(z.x-c.x)>81 or z.wall end
+    local left=wall(i-1) and (x-(c.x-20)-r) or wall(i-2) and (x-(c.x-60)-r) or 90
+    local right=wall(i+1) and ((c.x+20)-x-r) or wall(i+2) and ((c.x+60)-x-r) or 90
+    local up=wall(i-w) and (y-(c.y-20)-r) or wall(i-2*w) and (y-(c.y-60)-r) or 90
+    local down=wall(i+w) and ((c.y+20)-y-r) or wall(i+2*w) and ((c.y+60)-y-r) or 90
+    return max(0,min(left,right)),max(0,min(up,down))
+end
+
 -- Exclude a stationary target whose four firing lanes all end in stone
 -- before a usable stand. The full flood still checks actual reachability.
 -- This cheap check is only for choosing between stalled targets.

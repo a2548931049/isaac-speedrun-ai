@@ -120,6 +120,22 @@ function O.costs(s,a)
             propagate(b,max(0,26-(b.age or 30)))
         end
     end
+    if not s.fight and s.attackWindows then
+        for _,h in ipairs(s.hazards) do
+            if h.anchorX and h.hazard=="body" then
+                local center=a:index(h.anchorX,h.anchorY)
+                for row=-2,2 do
+                    for col=-2,2 do
+                        local idx=center+row*a.width+col
+                        local cell=a.cells[idx]
+                        if cell and (cell.x-h.anchorX)^2+(cell.y-h.anchorY)^2<76^2 then
+                            cost[idx]=max(cost[idx] or 0,18)
+                        end
+                    end
+                end
+            end
+        end
+    end
     return cost
 end
 

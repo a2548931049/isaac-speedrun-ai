@@ -42,6 +42,7 @@ local function approach(s,a,mem,runner,ghost)
         -- Keep the natural sidestep until the two bodies have separated
         -- across the approach. Turning sooner can pin us to the wall.
         if side*(runner.y-p.y)<runner.r+p.r then return end
+        if room<2*(runner.r+p.r)+14 and side*(runner.y-ghost.y)>0 then return end
         if room>=100 or edge>=p.r*0.5 or runner.vx*sign<=3 or abs(runner.x-p.x)<=2*abs(runner.y-p.y) then return end
         plan={id=runner.id,side=side,started=s.time}
     end
