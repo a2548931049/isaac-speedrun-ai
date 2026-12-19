@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原速整局基准 · Isaac Speedrun AI</title>
+<style>
+:root{color-scheme:light;--ink:#17352f;--sub:#53665d;--paper:#f3f5ef;--rule:#dce2d9;--card:#fff;--green:#046853;--win:#dbf4e8;--loss:#ffe8de;--rust:#913b26;--warn:#83561b;--cream:#fff0cc}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1110px;margin:36px auto;padding:0 24px 20px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.03em}
+h2{font-size:20px}header{background:#103e36;color:#fff;border-radius:18px;padding:24px 26px 26px}
+header p{color:#bee2d4;margin-top:4px}.eyebrow{letter-spacing:.14em;font-size:12px;font-weight:650;color:#a9e4cb}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 28px}
+section,details{border:1px solid var(--rule);background:var(--card);border-radius:13px}
+section{padding:16px 18px}small,article p,footer{color:var(--sub);font-size:13px}
+strong{display:block;font-size:clamp(24px,3vw,31px);line-height:1.4;letter-spacing:-.025em;color:var(--green);margin:4px 0}
+.tools,.counts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tools{justify-content:space-between}.counts{margin:12px 0 16px}
+select{font:inherit;padding:5px 12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:8px}
+.result{display:inline-block;justify-self:start;border-radius:5px;padding:2px 9px;font-weight:600;font-size:13px;background:var(--cream);color:var(--warn)}
+.win{background:var(--win);color:var(--green)}.game{background:var(--loss);color:var(--rust)}
+details{overflow:hidden;margin:7px 0}summary{cursor:pointer;display:grid;grid-template-columns:1.25fr .78fr .7fr 1fr 1fr 1fr auto;gap:9px;padding:14px 16px;align-items:center;font-size:14px}
+summary::after{content:'＋';color:var(--green);font-size:17px}details[open] summary{background:var(--paper)}
+details[open] summary::after{content:'−'}summary:focus-visible{outline:2px solid var(--green);outline-offset:-3px}
+article{padding:14px 18px}table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}
+td,th{padding:6px 9px;text-align:right;border-bottom:1px solid var(--rule)}td:first-child,th:first-child{text-align:left}
+th{color:var(--sub);font-weight:500}footer{margin:20px 0}footer p+p{margin-top:5px}
+@media(max-width:875px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}summary{grid-template-columns:1.3fr .9fr 1fr auto;gap:5px 12px}summary::after{grid-column:4;grid-row:1/3}}
+@media(max-width:540px){main{margin:12px auto;padding:0 10px}header{padding:16px}.cards{gap:7px;margin:9px 0 18px}section{padding:11px 10px}small{font-size:12px}.result{padding:2px 6px}summary{grid-template-columns:1.2fr 1fr auto;gap:5px 7px;padding:11px;font-size:13px}summary::after{grid-column:3;grid-row:1/4}article{padding:11px}td,th{padding:5px 2px}header p{font-size:13px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e7efe9;--paper:#17211e;--sub:#adbdaf;--rule:#374740;--card:#212f2a;--green:#80ddbd;--win:#1d493c;--loss:#563327;--rust:#ffc7ad;--warn:#f6d38e;--cream:#42381e}}
+</style>
+<main>
+<header><div class="eyebrow">ISAAC SPEEDRUN AI　/　实机验证</div><h1>原速整局基准</h1><p>{{heading}}</p></header>
+<div class="cards">{{cards}}</div>
+<div class="tools"><h2>逐局记录</h2><select id="result" aria-label="按结果筛选">
+<option value="">全部结果</option><option value="win">通关</option><option value="game">阵亡</option>
+<option value="timeout">确认停滞</option><option value="limit">达到上限</option><option value="interrupted">中断</option></select></div>
+<div class="counts">{{totals}}</div><div id="list">{{body}}</div><p id="empty" hidden>本批没有这类记录。</p>
+<footer>
+<p>按开局顺序列出。通关率以所有已接管的新局为分母，含阵亡、停滞、达到上限及中断。区间采用 Wilson 方法，每局计一次。</p>
+<p>用时取结局计时器，格式为分和秒，胜局统计只包含通关局。战斗段按一次进房内有战斗帧计数。首伤时间指首个伤害回调，可能被道具抵消，实际掉血另计。</p>
+<p>无伤进入第四层指进入时尚无伤害回调或掉血。严格无伤另核对接管、主线首领、楼层与胜利记录。回放窗口仅表示捕获的片段数。</p>
+</footer>
+</main>
+<script>
+const select=document.getElementById("result")
+function filter(){
+  let count=0
+  for(const run of document.querySelectorAll("#list details")){
+    run.hidden=Boolean(select.value&&select.value!==run.dataset.result)
+    if(!run.hidden)count++
+  }
+  document.getElementById("empty").hidden=count>0
+}
+select.addEventListener("change",filter)
+filter()
+</script>
+</html>

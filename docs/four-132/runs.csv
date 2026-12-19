@@ -1,0 +1,7 @@
+﻿order,version,seed,clean_to_four,stop,fourth_tick,first_floor,first_tick,first_source,first_layout,damage_callbacks,losses,payments,visits,combat_visits,frames_rechecked,policy,log_sha256,observed_cues,preparing_frames,nearby_chasers_frames
+1,1.1.31,B7JX 49Q7,True,floor4,5823,,,,,0,0,0,28,13,0,71c985759f,4261e5be3240a4c65f6b0c265a7b6008e135e2865f1794a1b71af45269a449e6,,0,126
+2,1.1.32,QXSL C2SQ,False,first_hit,,2,3465,79.2,5.3321,1,1,0,15,8,60,997c60d50a,f60864c7680d890c5b82e2224c8d1c3238ba16d5e23662abc8232c26f90f8ce1,,0,52
+3,1.1.31,L197 D0A8,False,first_hit,,2,4559,16.2,1.258,1,1,0,18,8,60,71c985759f,cf770646dc7fd105abda7c223d21a5cfc6424313771624dfcfce325ca55be0b9,,0,0
+4,1.1.32,T13K C263,True,floor4,8298,,,,,0,0,0,29,15,0,997c60d50a,a4b744f2803aafc98ab1f5e1e431b0e18bb8931ac2a52e395cc1fc4e3a2cec19,,0,30
+5,1.1.31,JH1F RA80,True,floor4,6340,,,,,0,0,0,23,12,0,71c985759f,b3a2def7a96a7a42b43cf3319ff1128f2c5760e2ee9c5caa4a489de97dd35dce,,0,204
+6,1.1.32,1YKY VXL6,False,first_hit,,2,5888,260.0,5.5010,1,1,0,22,12,60,997c60d50a,2377a882e5f4a2050e8f23c7434aa3fa7b84dac9f8ec8f4147b636ac0e340b91,,0,78

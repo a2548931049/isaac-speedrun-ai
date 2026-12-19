@@ -102,6 +102,9 @@ function Items.rate(id, b, player, cfg, info)
     -- familiar's hostile forms. Leave it for a reroll on the fast route.
     if cfg.route=="fast" then
         if id==C.COLLECTIBLE_BLOOD_PUPPY then return 0,"避免跟班转为敌对" end
+        -- Explosivo can detonate during pickup and clear delays, when
+        -- no target remains and the projectile can no longer be recalled.
+        if explosive[id] and not b.immune then return 0,"避免爆炸自伤" end
         -- Rapid direction changes can trigger unplanned dashes past a
         -- rejected deal. Reconsider when there is a dash controller.
         if id==C.COLLECTIBLE_MARS then return 0,"避免误触冲刺" end

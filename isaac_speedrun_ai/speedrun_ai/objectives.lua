@@ -8,11 +8,11 @@ local max,min,abs,sqrt = math.max,math.min,math.abs,math.sqrt
 
 local function protect(p)
     local v = p.variant
-    if (v==K.PICKUP_LOCKEDCHEST or v==K.PICKUP_MEGACHEST or v==K.PICKUP_OLDCHEST)
+    if (v==K.PICKUP_LOCKEDCHEST or v==K.PICKUP_MEGACHEST or v==K.PICKUP_OLDCHEST or v==K.PICKUP_REDCHEST)
         and p.sub==ChestSubType.CHEST_OPENED then return false end
     return p.price ~= 0 or p.group ~= 0 or v == K.PICKUP_COLLECTIBLE or v == K.PICKUP_TRINKET
         or v==K.PICKUP_OLDCHEST or v==K.PICKUP_HAUNTEDCHEST or v==K.PICKUP_ETERNALCHEST
-        or v == K.PICKUP_SPIKEDCHEST or v == K.PICKUP_MIMICCHEST or v == K.PICKUP_LOCKEDCHEST
+        or v == K.PICKUP_SPIKEDCHEST or v == K.PICKUP_MIMICCHEST or v == K.PICKUP_LOCKEDCHEST or v==K.PICKUP_REDCHEST
         or v == K.PICKUP_TAROTCARD or v == K.PICKUP_PILL or v == K.PICKUP_MEGACHEST
 end
 
@@ -57,9 +57,13 @@ function O.costs(s,a)
         cost.guards[#cost.guards+1]=h
         return h
     end
+    if s.slows then
+        cost.slow={}
+        for _,h in ipairs(s.slows) do cost.slow[a:index(h.x,h.y)]=true end
+    end
     for _,h in ipairs(s.avoid) do
         local i = a:index(h.x,h.y)
-        local high = h.hazard == "exit" or h.hazard == "slot" or h.hazard == "fire"
+        local high = h.hazard == "exit" or h.hazard == "slot" or h.hazard == "fire" or h.hazard=="pitfall"
         if high then guard(h,h.r) else cost[i]=max(cost[i] or 0,16) end
     end
     for _,p in ipairs(s.loot) do
@@ -292,6 +296,15 @@ function O.stompBomb(s,a,player,cfg,cost)
         or player:HasCollectible(C.COLLECTIBLE_HOT_BOMBS) then return nil end
     local p=s.p
     if (p.x-s.stomp.x)^2+(p.y-s.stomp.y)^2 > 32^2 then return nil end
+    -- The foot can push a live bomb into the retreat. If another enemy
+    -- can redirect the retreat, or we are already on the outer edge,
+    -- keep the bomb and use the full escape lane.
+    if not s.build.immune then
+        if math.abs(p.x-320)>96 or math.abs(p.y-280)>70 or s.incoming then return nil end
+        for _,f in ipairs(s.foes) do
+            if f.type~=EntityType.ENTITY_MOM and f.d<190 then return nil end
+        end
+    end
     local best,point=math.huge,nil
     for n=0,15 do
         local x=p.x+130*math.cos(n*math.pi/8)
@@ -458,7 +471,7 @@ end
 
 -- A takeover can start on a raised tile. Exit to the first safe square.
 -- For bends without a straight crossing, require a shared open interval.
-local function bentLane(s,a,room,tree,m,target)
+local function bentLane(s,a,room,tree,m,target,plateLanes)
     local trial=a:flood(s.p.x,s.p.y,tree.cost,"timed")
     if not trial.dist[target] then return nil end
     local reverse,i={},target
@@ -476,10 +489,28 @@ local function bentLane(s,a,room,tree,m,target)
     local duration=math.ceil(40*(first-last+2)/s.build.moveSpeed)+10
     if before then
         if abs(after.x-before.x)+abs(after.y-before.y)==40*(first-last+2)
-            and (after.x==before.x or after.y==before.y) then return nil end
+            and (after.x==before.x or after.y==before.y) then
+            -- 1.703 has a straight crossing to an island followed by two
+            -- bends into a plate. The complete straight-edge graph cannot
+            -- reach the plate. Use its checked first leg and replan there.
+            if plateLanes then
+                for _,lane in ipairs(plateLanes[before.i] or {}) do
+                    if lane.after.i==after.i then return takeLane(s,a,tree,m,lane,before) end
+                end
+            end
+            return nil
+        end
         local stage=goalAt("stageSpikes",before)
         if (s.p.x-before.x)^2+(s.p.y-before.y)^2>8^2 or s.p.vx^2+s.p.vy^2>0.7 then
             return path(a,tree,s.p,stage)
+        end
+        local route={before}
+        for j=first,last,-1 do route[#route+1]=reverse[j] end
+        route[#route+1]=after
+        local crossing=Crossing.bend(s,a,m,route,tree.cost)
+        if crossing then
+            m.waiting=nil
+            return crossing
         end
         for j=first,last,-1 do
             local tile=room:GetGridEntity(reverse[j].i)
@@ -504,7 +535,10 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
     if tree.dist[target] or not a.cells[target] or a.cells[target].wall then return nil end
     local keys=player:HasGoldenKey() and math.huge or player:GetNumKeys()
     local bombs=player:HasGoldenBomb() and math.huge or player:GetNumBombs()
-    local reserve=goal.keyCost or ((goal.locked or optional) and 1 or 0)
+    -- A free angel pedestal is already on offer. Don't give it up for a
+    -- hypothetical later treasure room. Still budget every lock on the path.
+    local angel=optional and s.roomType==R.ROOM_ANGEL and goal.price==0
+    local reserve=goal.keyCost or ((goal.locked or (optional and not angel)) and 1 or 0)
     local function worthTrip(distance,risk)
         if not optional or cfg.route~="fast" then return true end
         local take,_,reason,estimate=Resources.collectible(goal,s,player,cfg,distance*40/s.build.moveSpeed,risk)
@@ -530,7 +564,10 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
     local pass={}
     local function add(c,kind,cost)
         local i=c.i or a:index(c.x,c.y)
-        if not a.cells[i] or a.cells[i].wall or not allowed(m,kind..":"..(c.i or c.id),s.time) then return end
+        -- A lock can report wall collision. It stays physically blocked;
+        -- only the paid route search may cross a confirmed interior lock.
+        if not a.cells[i] or (a.cells[i].wall and kind~="unlock")
+            or not allowed(m,kind..":"..(c.i or c.id),s.time) then return end
         if (tree.cost[i] or 0)>=1000 and c.hazard~="fire" then return end
         pass[i]={kind=kind,cell=c,cost=cost}
     end
@@ -559,11 +596,12 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
             end
         end
     end
-    local function execute(first,stand,needBombs)
+    local function execute(first,stand,needBombs,previous)
         if first.kind=="cross" then return takeLane(s,a,tree,m,first,stand) end
         local c=first.cell
         if first.kind=="tnt" then
-            local shot=Blast.firingSquare(s,a,tree,m,c)
+            local shot=Blast.firingSquare(s,a,tree,m,c,previous)
+            if previous and not shot then return nil end
             if not shot and canBlast and needBombs<bombs and not m.bombed[c.i]
                 and not player:HasCollectible(C.COLLECTIBLE_FAST_BOMBS)
                 and not player:HasCollectible(C.COLLECTIBLE_MR_MEGA)
@@ -577,16 +615,36 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
             end
             if not shot then return nil end
             local g=node("breakGrid","tnt:"..shot.barrel.i,shot.stand.x,shot.stand.y,"chain")
+            g.routeKey,g.entry=goal.key,c.i
             g.rockX,g.rockY=shot.barrel.x,shot.barrel.y
             g.barrel,g.chain,g.exit,g.flight=shot.barrel.i,shot.chain,shot.exit,shot.flight
             return path(a,tree,s.p,g)
         end
         if first.kind=="unlock" then
             local g=node("unlock","unlock:"..c.i,stand.x,stand.y)
+            g.lockIndex=c.i
             g.nx,g.ny=(c.x-stand.x)/40,(c.y-stand.y)/40
             return path(a,tree,s.p,g)
         end
         return obstacle(s,a,tree,player,cfg,m,c,first.kind,stand)
+    end
+
+    -- FXSY XL42, 1.778. Walking to the firing square for the right
+    -- barrel makes the left route shorter and vice versa. Revalidate the
+    -- current route first, including its firing square and escape path.
+    -- A newly open direct path, changed goal or failed shot cancels it.
+    local previous=m.goal
+    if previous and previous.barrel and previous.routeKey==goal.key
+        and allowed(m,previous.key,s.time) and not s.urgent and not s.incoming then
+        local entry=pass[previous.entry]
+        if entry and entry.kind=="tnt" then
+            local first,stand,k,b,distance=a:affordable(tree.start,target,tree.cost,pass,
+                max(0,keys-reserve),bombs,lanes,entry)
+            if first==entry and worthTrip(distance,k*12+b*24) then
+                local g=execute(first,stand,b,previous)
+                if g then return g end
+            end
+        end
     end
 
     -- A complete geometric path may have no safe retreat from its first
@@ -610,7 +668,7 @@ local function openRoute(s,a,tree,room,player,cfg,m,goal,optional)
         if shot then return shot end
     end
     if a.hasTimed then
-        local g=bentLane(s,a,room,tree,m,target)
+        local g=bentLane(s,a,room,tree,m,target,goal.type=="plate" and lanes)
         if g then return g end
     end
     return flight()

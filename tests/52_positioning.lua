@@ -172,6 +172,83 @@ check(("Four speeds, four fights: %d frames, %d hits taken"):format(frames,damag
     clears==16 and frames<=16*125 and damage==0)
 local shell=bench("shell",1012)
 check("Take a short firing window without touching the Host",shell.clear and shell.damage==0 and shell.ticks<90)
+do
+    -- MPSQ MHSA t32..36. The measured 7.1/tick charge gains speed
+    -- on every update. A constant-velocity forecast is late.
+    local ai,p=reset()
+    p.Position=Vector(156.6,276.4)
+    local h=fakeEntity(E.ENTITY_LEECH,160,333.3)
+    h.Size,h.Variant,h.HitPoints,h.Velocity=13,2,25,Vector(0,-7.1)
+    world.entities={h}
+    local function read(t)
+        world.time=t
+        ai:tick(Game(),p)
+        return ai.frame.foes[1]
+    end
+    local f=read(32)
+    check("Track accelerating vertical rush without changing aim velocity",
+        f.pathY and math.abs(f.pathY[4]-297.8)<1 and f.vy==-7.1 and ai.frame.chargeThreat and not f.boom)
+    h.Position,h.Velocity=Vector(280,280),Vector(-9,0)
+    h.HitPoints=7
+    f=read(33)
+    check("Predict sideways charge and potential blast",f.pathX[4]<244 and f.boom)
+    h.Velocity=Vector(-3.9,0)
+    check("Do not accelerate steady wandering",not read(34).pathX)
+    h.Velocity,h.Variant=Vector(0,8),0
+    f=read(35)
+    check("Do not apply Holy Leech model to regular Leech",not f.pathX and not f.boom)
+    h.Variant=2
+    ai.cfg=setmetatable({attackWindows=false},{__index=cfg})
+    check("Charge prediction respects attackWindows",not read(36).pathX)
+end
+for seed=1,32 do
+    local edge=bench("host-edge",seed)
+    check("Bait the Host past the grazing line "..seed,edge.clear and edge.hits==4 and edge.damage==0)
+end
+
+do
+    -- Isaac Arena, MGZ4 VT28. The orbiting NPC has a real parent but
+    -- is not itself a valid target. Both velocity readings were zero.
+    local ai,p=reset()
+    p.Position=Vector(153.65,210.79)
+    local parent=fakeEntity(E.ENTITY_LEECH,200.02,241.87)
+    parent.Variant,parent.Velocity,parent.Exists=2,Vector(0.01,-13.18),function() return true end
+    local fly=fakeEntity(E.ENTITY_ETERNALFLY,178.41,245.30)
+    fly.Parent=parent
+    fly.CanShutDoors=function() return false end
+    fly.IsVulnerableEnemy=fly.CanShutDoors
+    world.entities={fly,parent}
+    local function observe(t)
+        world.time=t
+        ai:tick(Game(),p)
+        for _,h in ipairs(ai.frame.hazards) do if h.id==fly.InitSeed then return h end end
+        error("missing fly contact hazard")
+    end
+    observe(108)
+    parent.Position,parent.Velocity=Vector(200.02,228.46),Vector(0,-13.41)
+    fly.Position=Vector(177.11,234.39)
+    local h=observe(109)
+    check("Parent motion and relative turn predict frame 111",
+        (h.pathX[2]-177.33)^2+(h.pathY[2]-212.52)^2 < 4^2 and h.vx==0 and h.vy==0)
+    local function noDrift(t)
+        local v=observe(t)
+        return v.pathX and v.pathX[2]==v.x
+    end
+    fly.Position=Vector(181,235)
+    check("Skipped observations discard relative drift",noDrift(111))
+    parent.InitSeed=888
+    fly.Position=Vector(186,234)
+    check("Different parent discards relative drift",noDrift(112))
+    fly.InitSeed=777
+    fly.Position=Vector(190,235)
+    check("Different child discards relative drift",noDrift(113))
+    fly.Position=Vector(222,243)
+    check("A jump in position breaks the fly track",noDrift(114))
+    parent.Variant=0
+    check("An unrelated parent does not use the fit",not observe(115).pathX)
+    fly.Parent=nil
+    check("Standalone flies retain their own velocity",not observe(116).pathX)
+end
 
 local clean=0
 for seed=1001,1008 do

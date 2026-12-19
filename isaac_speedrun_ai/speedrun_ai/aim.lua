@@ -27,7 +27,7 @@ local function track(f,old,arena)
     f.left,f.top=arena.x0+20+f.r,arena.y0+20+f.r
     f.right=arena.x0+(arena.width-1)*40-20-f.r
     f.bottom=arena.y0+(arena.size/arena.width-1)*40-20-f.r
-    return {x=f.x,y=f.y,vx=vx,vy=vy,type=f.type,stable=stable,hp=f.hp,fastRoll=f.fastRoll}
+    return {x=f.x,y=f.y,vx=vx,vy=vy,type=f.type,variant=f.variant,stable=stable,hp=f.hp,fastRoll=f.fastRoll}
 end
 
 local function project(f,t)
@@ -151,6 +151,26 @@ local function tearMiss(x,y,vx,vy,f,b,t,sx,sy)
     local dir=(horizontal and sx or sy) or sign(axis)
     local drift=horizontal and vx or vy
     local along=horizontal and f.travelX or f.travelY
+    if sx and f.leech and f.variant==1 and not f.boom and dir*along<0 and dir*axis>0 then
+        -- Time to cross a closing dash, including the lateral drift of
+        -- the shot. The normal constant-speed lead can wait out the opening.
+        local advance=-dir*(horizontal and f.vx or f.vy)
+        local side=horizontal and f.vy or f.vx
+        if advance>=3 and abs(side)<0.35*advance then
+            local left=abs(axis)
+            local shot=b.shotSpeed+max(0,dir*drift)
+            for frame=1,16 do
+                local step=shot+advance
+                if left<=step then
+                    local flight=frame-1+left/step
+                    local offset=(horizontal and dy or dx)+side*min(2,flight)
+                    return abs(offset-(horizontal and vy or vx)*flight)
+                end
+                left=left-step
+                advance=0.91*advance+1.44
+            end
+        end
+    end
     local speed=b.shotSpeed+max(0,dir*drift)-dir*along
     local flight=min(24,abs(axis)/max(2,speed))
     local tx,ty=project(f,t+flight)
@@ -262,6 +282,13 @@ function Aim.select(s, arena, mem)
             if d < b.near + f.r then score = score + (b.risky and -34 or 29) end
             if miss <= f.r + 6 and clear then score = score+29 end
             if f.id == mem.target and not f.relocated then score = score + (mem.stale > 105 and -45 or 19) end
+            -- In 1.1076 the closest enemy is sealed in a side pocket.
+            -- Aligning with the one behind the breakable barrier instead
+            -- opens the whole group. Keep moving and exposed targets live.
+            if s.attackWindows and not s.boss and #s.foes>1 and not clear
+                and (mem.exposedDry or 0)>=max(35,3*b.delay) and f.stable>=5
+                and f.vx^2+f.vy^2<0.25 and not (b.melee or b.spectral or b.remote or b.wiz or b.risky)
+                and not arena:hasAxis(f,b) then score=score-160 end
             score = score - min(40,miss*0.31) + through(s,f)
             f.tx,f.ty,f.lead,f.clear = tx,ty,lead,clear
             if score > best then
@@ -280,10 +307,14 @@ function Aim.select(s, arena, mem)
         target = hidden
         target.tx,target.ty,target.lead = target.x,target.y,1
         target.lineX,target.lineY=target.x,target.y
-        -- A covered Host waits behind rocks until we offer it a line.
-        -- Treat sight and vulnerability independently. Do not shoot a shell.
-        target.bait=target.type==EntityType.ENTITY_HOST or (mem.dry>42 and not target.boss)
+        -- A Host waits for line of sight. A closed Cod Worm needs a
+        -- direct stimulus first (MDCS 4Y7R, 1.187). Keep its observed
+        -- vulnerability false until it really opens.
+        target.wake=s.attackWindows and target.type==EntityType.ENTITY_COD_WORM
+            and target.variant==0 and target.collides
+        target.bait=target.wake or target.type==EntityType.ENTITY_HOST or (mem.dry>42 and not target.boss)
         target.clear=arena:line(p.x,p.y,target.x,target.y,false)
+        if target.sees then target.clear=target.clear and target.sees(s.p.x,s.p.y) end
     end
     if target then
         if target.relocated then mem.badLane=nil end
@@ -329,6 +360,22 @@ function Aim.select(s, arena, mem)
         local approach=(s.p.x-target.x)*target.vx+(s.p.y-target.y)*target.vy
         if target.chaser and approach>target.d and not b.risky and not b.fragile then
             target.ideal=max(target.near+6,min(target.ideal,94))
+        end
+        if s.attackWindows and not b.melee and b.range>160
+            and (target.type==EntityType.ENTITY_GURDY_JR or target.type==EntityType.ENTITY_GURGLING
+                or target.type==EntityType.ENTITY_DINGLE or target.type==EntityType.ENTITY_MEGA_FATTY) then
+            -- At low move speed even a perfect reaction to a charge
+            -- beginning at 120 units can be too late. Space out before it.
+            target.near=max(target.near,min(b.range-24,152-4*(b.moveSpeed-7)))
+            target.ideal=max(target.ideal,target.near+14)
+        end
+        if target.thrower then
+            target.near=max(target.near,min(145,b.range-18))
+            target.ideal=max(target.ideal,target.near+12)
+        end
+        if target.erratic and not b.melee and b.range>140 then
+            target.near=max(target.near,98)
+            target.ideal=max(target.ideal,min(136,b.range-12))
         end
         if b.melee then target.ideal = min(target.ideal,b.range + target.r*0.6) end
         if target.targetable and not b.remote and not b.melee and not b.analog then
@@ -431,7 +478,7 @@ function Aim.fire(s, arena, mem, f)
     local width = f.r + (b.beam and 10 or 6) + (b.homing and 44 or 0)
         + (b.kind == "ring" and 30 or 0) + (b.spread and not b.focus and 13 or 0)
     local inRange = f.d < b.range + f.r + 12
-    local aligned = inRange and miss <= width and f.clear and f.targetable
+    local aligned = inRange and miss <= width and f.clear and (f.targetable or f.wake)
     local allowed = safe(s,arena,sx,sy)
     if not b.immune and not b.melee and not b.remote and f.boom and f.d<98 and b.range>=120
         and s.p.inv<6 and mem.dry<64 then
@@ -504,7 +551,9 @@ function Aim.fire(s, arena, mem, f)
     mem.held = mem.held+1
     if b.steady and not aligned and mem.lastShotX and (mem.lastShotX ~= 0 or mem.lastShotY ~= 0)
         and not b.risky then return mem.lastShotX, mem.lastShotY end
-    if f.targetable or b.shield or b.revelation or (s.mom and not b.risky) then return sx,sy end
+    if f.targetable or (f.wake and aligned) or b.shield or b.revelation or (s.mom and not b.risky) then
+        return sx,sy
+    end
     return 0,0
 end
 

@@ -33,12 +33,17 @@ function Arena.new(room, flying)
         }
         a.cells[i] = c
         if timed then a.hasTimed = true end
+        -- Interior key blocks can use wall collision. Retain that collision
+        -- until the engine opens the block, even in a hypothetical route.
+        if kind==G.GRID_LOCK and blocked and room:IsPositionInRoom(pos,0) then
+            a.locks[#a.locks+1]=c
+        end
         if not wall then
             if solid and kind==G.GRID_TNT then a.hasTnt=true end
-            if kind==G.GRID_LOCK and blocked then a.locks[#a.locks+1]=c end
             if c.spikes then a.spikes[#a.spikes+1] = c end
             if kind == G.GRID_TRAPDOOR then a.exits[#a.exits + 1] = c end
             if plate and grid.State ~= 3 then a.plates[#a.plates + 1] = c end
+            if plate and grid.State==3 then a.pressedPlate=true end
             if solid and (kind == G.GRID_ROCKT or kind == G.GRID_ROCK_SS) then
                 a.rocks[#a.rocks + 1] = c
             end
@@ -81,6 +86,25 @@ function Arena:turnSpace()
     end
     self.junctions=depth
     return depth
+end
+
+-- Exclude a stationary target whose four firing lanes all end in stone
+-- before a usable stand. The full flood still checks actual reachability.
+-- This cheap check is only for choosing between stalled targets.
+function Arena:hasAxis(f,b)
+    local origin=self:index(f.x,f.y)
+    local near=max(64,b.near,f.r+25)
+    for _,step in ipairs(self.dirs) do
+        for k=1,math.ceil(b.range/40) do
+            local c=self.cells[origin+k*step]
+            if not c or c.wall or (c.shot and c.kind~=G.GRID_POOP) then break end
+            if not (c.blocked or c.spikes or c.trap) then
+                local d=(c.x-f.x)^2+(c.y-f.y)^2
+                if d>=near^2 and d<=b.range^2 then return true end
+            end
+        end
+    end
+    return false
 end
 
 -- Trace the four firing axes backwards from the target. A rock ends
@@ -135,7 +159,8 @@ end
 -- Three neighbouring cells suffice because the radius is less than half a tile.
 local function closed(c, allowed, risk)
     return not c or c.blocked or (c.i ~= allowed and (c.trap
-        or (c.spikes and not (risk==true or (risk=="timed" and c.timed)))))
+        or (c.spikes and not (risk==true or (risk=="timed" and c.timed)
+            or (risk=="fixed" and c.kind==G.GRID_SPIKES)))))
 end
 
 function Arena:free(x, y, radius, allowed, risk, square)
@@ -191,7 +216,8 @@ end
 local function tileCost(at,cost,removable)
     local i=at.i
     return (removable and removable[i] and removable[i].cost or cost and cost[i] or 0)
-        + (at.slow and 1.5 or 0) + (at.plate and 4 or 0) + (at.spikes and (at.timed and 2 or 14) or 0)
+        + ((at.slow or cost and cost.slow and cost.slow[i]) and 1.5 or 0)
+        + (at.plate and 4 or 0) + (at.spikes and (at.timed and 2 or 14) or 0)
 end
 
 -- Small positive-weight grid. Requeue on improvement. A single flood builds
@@ -241,7 +267,7 @@ end
 
 -- Only for special routes. Earlier arrivals can wait on safe ground.
 -- Keep a later one if it saves a key or bomb needed beyond a merge.
-function Arena:affordable(start,target,cost,pass,keys,bombs,lanes)
+function Arena:affordable(start,target,cost,pass,keys,bombs,lanes,firstAction)
     local root={i=start,d=0,k=0,b=0}
     local queue,front,head,best={root},{[start]={root}},1,nil
     local function retain(i,d,k,b)
@@ -261,6 +287,7 @@ function Arena:affordable(start,target,cost,pass,keys,bombs,lanes)
     end
     local function offer(v,j,d,op)
         if not d or best and d>=best.d then return end
+        if firstAction and not v.first and op and op~=firstAction then return end
         if not v.first and op and op.rejected and op.rejected[v.i] then return end
         local k=v.k+(op and op.kind=="unlock" and 1 or 0)
         local b=v.b+(op and op.kind=="bomb" and 1 or 0)

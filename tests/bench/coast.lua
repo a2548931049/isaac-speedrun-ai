@@ -2,6 +2,7 @@
 -- at any time (including the wait for room clear) fails the trial.
 local Pilot=include("speedrun_ai.pilot")
 local cfg=include("speedrun_ai.config")
+cfg.allowDevilDeals=true -- A safe trade must remain reachable past a rejected one.
 local move=dofile(TEST_ROOT.."/bench/movement.lua")
 local C=CollectibleType
 

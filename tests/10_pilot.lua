@@ -46,10 +46,13 @@ do
     check("Insufficient coins",Items.price(15,p,base,cfg)==nil)
     p.coins=15
     check("Affordable purchase",Items.price(15,p,base,cfg)>50)
+    local originalDeals=cfg.allowDevilDeals
+    cfg.allowDevilDeals=true
     check("Devil deal low safety reserve",Items.price(-1,p,base,cfg)==nil)
     p.soul=4
     check("Devil deal affordable",Items.price(-1,p,base,cfg)>60)
     check("Spike price is skipped",Items.price(PickupPrice.PRICE_SPIKES,p,base,cfg)==nil)
+    cfg.allowDevilDeals=originalDeals
     local s={build=base,blind=true}
     check("Blind items are not inspected",R.collectible({sub=4,price=0},s,p,cfg)==nil)
     p.active=C.COLLECTIBLE_BIBLE

@@ -1,4 +1,5 @@
 local Sense = {}
+local Forecast=include("speedrun_ai.forecast")
 local E, V, K, F = EntityType, EffectVariant, PickupVariant, EntityFlag
 local min, max, sqrt = math.min, math.max, math.sqrt
 local shooters = {
@@ -53,6 +54,7 @@ local function danger(s, obj, kind, r, weight)
     local p = s.p
     local x, y = obj.x - p.x, obj.y - p.y
     local speed=sqrt(obj.vx^2+obj.vy^2)
+    if obj.orbit then speed=max(speed,sqrt(obj.orbit.vx^2+obj.orbit.vy^2)) end
     local reach = p.r + r + 25 + 14*s.build.moveSpeed + 18 * max(speed,obj.newSpeed or 0)
     if kind == "beam" or kind == "ring" or x*x + y*y <= reach*reach then
         s.hazards[#s.hazards+1] = obj
@@ -161,13 +163,184 @@ local function cohort(s,e,f)
     if (h.pathX[t]-s.p.x)^2+(h.pathY[t]-s.p.y)^2<(f.r+104)^2 then s.urgent=true end
 end
 
-local function enemy(s, e)
+-- The red Hopper can hit before reaching TargetPosition. W0FR 8SPG:
+-- the initial four frames barely move, then it crosses ~14 units/tick.
+-- Keep a second sweep along the committed path even if a tear deflects
+-- the reported velocity. Retain body collision at its actual location.
+local function hop(s,f,pos,frame)
+    if not frame or frame<1 or frame>20 then return end
+    local dx,dy=pos.X-f.x,pos.Y-f.y
+    local dist=sqrt(dx*dx+dy*dy)
+    if dist<32 or dist>340 then return end
+    local h={x=f.x,y=f.y,vx=0,vy=0,sourceId=f.id,newSpeed=15,
+        pathX={},pathY={},safeFor=max(0,4-frame)}
+    local travel=0
+    for t=1,21 do
+        local age=frame+t
+        travel=min(dist,travel+(age<=4 and 1 or age==5 and 8 or age==6 and 12 or 14))
+        h.pathX[t],h.pathY[t]=f.x+dx*travel/dist,f.y+dy*travel/dist
+    end
+    danger(s,h,"landing",f.r+9,1.5)
+    if (f.x-s.p.x)^2+(f.y-s.p.y)^2<220^2 then s.chargeThreat,s.urgent=true,true end
+end
+
+-- Little Horn's moving pits have zero HP and don't report contact
+-- damage. The fall is committed before the damage callback arrives.
+-- An appearing pit already moves, even while collision is disabled.
+local function pitfall(s,e)
+    local sprite=e:GetSprite()
+    local anim=sprite:GetAnimation()
+    if anim=="Disappear" or (anim~="Appear" and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE) then return end
+    local h=sample(e)
+    if anim=="Appear" then h.safeFor=max(0,9-sprite:GetFrame()) end
+    h.grab=true
+    local still=h.vx*h.vx+h.vy*h.vy<0.01
+    danger(s,h,"pitfall",still and 26 or max(28,h.r),1.9)
+    if still then s.avoid[#s.avoid+1]=h end
+    if (h.x-s.p.x)^2+(h.y-s.p.y)^2<(h.r+16*s.build.moveSpeed+12*sqrt(h.vx^2+h.vy^2))^2 then
+        s.urgent,s.incoming=true,true
+    end
+end
+
+local function widow(s,e,f)
+    local sp=e:GetSprite()
+    if sp:GetAnimation()~="Jump" or e:HasMortalDamage() then return end
+    local frame=sp:GetFrame()
+    local n=e:ToNPC()
+    if frame<1 or frame>=20 or not n or not n.V1 then return end
+    local dx,dy=n.V1.X,n.V1.Y
+    if dx*dx+dy*dy<1 or dx*dx+dy*dy>11^2 then return end
+    local h=Forecast.jump(f,frame,dx,dy)
+    danger(s,h,"landing",f.r+12,1.9)
+    if (h.x-s.p.x)^2+(h.y-s.p.y)^2<(f.r+142)^2 then s.urgent,s.chargeThreat=true,true end
+end
+
+-- The Heart releases a cardinal volley on HeartAttack 13. At close
+-- range the first damage can be one update after the shots appear.
+-- Use the remaining wind-up for a sidestep. Replace the forecast
+-- with live projectiles on release, including any missing directions.
+local function heartVolley(s,e,f)
+    local sp=e:GetSprite()
+    if sp:GetAnimation()~="HeartAttack" or e:HasMortalDamage() then return end
+    local left=13-sp:GetFrame()
+    if left<=0 or left>12 then return end
+    local x,y=f.x+2*f.vx,f.y+2*f.vy
+    local dx,dy=s.p.x-x,s.p.y-y
+    if dx*dx+dy*dy>270^2 then return end
+    for i=1,4 do
+        local vx=i==1 and 12 or i==2 and -12 or 0
+        local vy=i==3 and 12 or i==4 and -12 or 0
+        if vx*dx+vy*dy>=-840 then
+            local h={x=x,y=y,vx=0,vy=0,sourceId=f.id,safeFor=left-1,newSpeed=12,pathX={},pathY={}}
+            for t=1,21 do
+                local d=max(0,t-left)
+                h.pathX[t],h.pathY[t]=x+vx*d,y+vy*d
+            end
+            danger(s,h,"landing",9,1.6)
+        end
+    end
+    if dx*dx+dy*dy<140^2 then s.urgent,s.chargeThreat=true,true end
+end
+
+-- Gurdy Jr. commits to a vector while still at rest. Estimate the
+-- acceleration through Attack03Start, then allow for the slide.
+local function charge(s,e,f)
+    local sprite=e:GetSprite()
+    local anim,frame=sprite:GetAnimation(),sprite:GetFrame()
+    local a,drag,untilTick
+    if f.type==E.ENTITY_GURGLING then
+        -- V1 changes one tick before the animation. Retain the inertia
+        -- across the turn from a walk perpendicular to the charge.
+        local n=e:ToNPC()
+        a=n and n.V1
+        if not a or math.abs(a.X^2+a.Y^2-1.69)>0.2
+            or not (anim:find("^Walk") or anim:find("^Charge")) then return end
+        drag,untilTick=0.9,21
+    else
+        a=e.TargetPosition
+        if anim~="Attack03Start" or not a or frame<1 or frame>10 or math.abs(a.X^2+a.Y^2-16)>1 then return end
+        drag,untilTick=0.8,10-frame
+    end
+    local x,y,vx,vy=f.x,f.y,f.vx,f.vy
+    f.pathX,f.pathY={},{}
+    for t=1,21 do
+        if t<=untilTick then vx,vy=drag*vx+a.X,drag*vy+a.Y
+        else vx,vy=vx*0.97,vy*0.97 end
+        x,y=x+vx,y+vy
+        f.pathX[t],f.pathY[t]=x,y
+    end
+    f.newSpeed=18
+    if (f.x-s.p.x)^2+(f.y-s.p.y)^2<250^2 then
+        s.chargeThreat,s.urgent=true,true
+    end
+end
+
+local function wallAttack(s,e)
+    local sp=e:GetSprite()
+    local anim=sp:GetAnimation()
+    if not anim:find("^Attack") or e:HasMortalDamage() then return end
+    local n=e:ToNPC()
+    if not n or not n.V1 then return end
+    local h=sample(e)
+    local dx,dy=s.p.x-h.x,s.p.y-h.y
+    local horizontal=math.abs(n.V1.X)>math.abs(n.V1.Y)
+    local length=e.Type==E.ENTITY_RAGE_CREEP and 1320 or 210
+    if horizontal then h.dx,h.dy=0,dy>=0 and length or -length
+    else h.dx,h.dy=dx>=0 and length or -length,0 end
+    h.len2,h.turn,h.vx,h.vy=length^2,0,0,0
+    h.safeFor=anim=="Attack" and max(0,14-sp:GetFrame()) or 0
+    danger(s,h,"beam",23,1.5)
+end
+
+-- Famine backs up while winding up. Its current velocity points away
+-- from the dash. Project a horizontal pass only after choosing a side.
+local function rider(s,e,f)
+    local sp=e:GetSprite()
+    if sp:GetAnimation()~="AttackDashStart" then return end
+    local frame=sp:GetFrame()
+    if frame<8 or frame>=26 or math.abs(s.p.y-f.y)>115 then return end
+    local dx=e.TargetPosition and e.TargetPosition.X-f.x or 0
+    if math.abs(dx)<8 then dx=s.p.x-f.x end
+    local delay=max(0,24-frame)
+    local h={x=f.x,y=f.y,vx=0,vy=0,newSpeed=15,safeFor=delay,pathX={},pathY={},sourceId=f.id}
+    for t=1,21 do
+        h.pathX[t]=f.x+min(delay,t)*f.vx+(dx<0 and -14.4 or 14.4)*max(0,t-delay)
+        h.pathY[t]=f.y
+    end
+    danger(s,h,"landing",f.r+11,1.8)
+    if math.abs(s.p.x-f.x)<245 and frame>=14 then s.chargeThreat,s.urgent=true,true end
+end
+
+-- The Gate can fire before the first beam update. Stay off the cross
+-- through its body until the actual rays have appeared.
+local function gate(s,e,f)
+    local sp=e:GetSprite()
+    local anim,frame=sp:GetAnimation(),sp:GetFrame()
+    if anim~="Charging" and not (anim=="Shooting" and frame<6) then return end
+    local delay=anim=="Charging" and max(0,35-frame) or 0
+    if delay>15 then return end
+    for i=1,2 do
+        local dx,dy=i==1 and 1320 or 0,i==2 and 1320 or 0
+        danger(s,{x=f.x-dx,y=f.y-dy,vx=0,vy=0,dx=2*dx,dy=2*dy,len2=2640^2,
+            safeFor=delay,turn=0,sourceId=f.id},"beam",20,1.6)
+    end
+end
+
+local function enemy(s, e, room)
     if friendly(e) then return end
     local t = e.Type
+    if t==E.ENTITY_GUSH then s.gush=true end
+    if t==E.ENTITY_TARBOY then s.tarBoy=true end
     if t==E.ENTITY_MOVABLE_TNT then
         local h=sample(e)
         s.tnt[#s.tnt+1]=h
         danger(s,h,"slot",max(18,h.r),2)
+        return
+    end
+    -- DV17 YXX7, 1.826. Suction holds the player on the previous spike
+    -- if the solid mouth itself is chosen as a staging tile.
+    if t==E.ENTITY_BROKEN_GAPING_MAW and e.EntityCollisionClass~=EntityCollisionClass.ENTCOLL_NONE then
+        danger(s,sample(e),"slot",max(12,e.Size),2)
         return
     end
     if t==E.ENTITY_WALL_HUGGER then
@@ -221,10 +394,45 @@ local function enemy(s, e)
             if (s.p.x-shadow.x)^2+(s.p.y-shadow.y)^2<100^2 then s.urgent=true end
         end
     end
+    if s.attackWindows and (t==E.ENTITY_THE_THING or t==E.ENTITY_RAGE_CREEP)
+        and e.Variant==0 then wallAttack(s,e) end
     if not e:IsActiveEnemy(false) then return end
     local f = sample(e)
     if s.recording then f.probeKey=tostring(GetPtrHash(e)).."/"..f.id end
-    if s.attackWindows and t==E.ENTITY_EYE and f.variant==0 and f.sub==0 then
+    if s.attackWindows and Forecast.needs(t) and (f.variant==0 or t==E.ENTITY_WIDOW) and e.GetSprite
+        and e.TargetPosition and not e:HasMortalDamage() then
+        local sp,pos=e:GetSprite(),e.TargetPosition
+        local npc=t==E.ENTITY_WIDOW and f.variant==1 and e:ToNPC()
+        local v=npc and npc.V1
+        Forecast.observe(f,sp:GetAnimation(),sp:GetFrame(),pos.X,pos.Y,e.Parent~=nil,v and v.X,v and v.Y)
+    end
+    if s.attackWindows and t==E.ENTITY_FAMINE and f.variant==0 then
+        rider(s,e,f)
+    elseif s.attackWindows and t==E.ENTITY_GATE and f.variant==0 then
+        gate(s,e,f)
+    elseif s.attackWindows and t==E.ENTITY_STAIN and f.variant==0
+        and e:GetSprite():GetAnimation()=="Dirt" and not e:HasMortalDamage() then
+        -- Collision resumes before the emergence animation can be read.
+        danger(s,{x=f.x,y=f.y,vx=f.vx*0.45,vy=f.vy*0.45,sourceId=f.id},"landing",f.r+11,1.6)
+        if (f.x-s.p.x)^2+(f.y-s.p.y)^2<135^2 then s.urgent=true end
+    elseif s.attackWindows and t==E.ENTITY_HEART and f.variant==0 then
+        heartVolley(s,e,f)
+    elseif s.attackWindows and ((t==E.ENTITY_GURDY_JR and f.variant==0)
+        or (t==E.ENTITY_GURGLING and f.variant==1)) then
+        charge(s,e,f)
+    elseif s.attackWindows and t==E.ENTITY_WIDOW and f.variant==0 then
+        widow(s,e,f)
+    elseif s.attackWindows and t==E.ENTITY_PIN and f.variant==2 then
+        -- The Frail can fire repeatedly while the animation stays at
+        -- frame 1. The first observed laser still has a zero endpoint.
+        local sp=e:GetSprite()
+        local anim=sp:GetAnimation()
+        if (anim:find("^Attack3Shoot") or anim=="Attack3Charge" and sp:GetFrame()>=8)
+            and not e:HasMortalDamage() then
+            if anim=="Attack3Charge" then f.windup=math.max(0,28-sp:GetFrame()) end
+            s.frail=f
+        end
+    elseif s.attackWindows and t==E.ENTITY_EYE and f.variant==0 and f.sub==0 then
         -- Repentance 1.7.9b: the eye locks a bearing in degrees at Shoot
         -- onset. The first laser observation (frame 12) can already hurt.
         local sprite=e:GetSprite()
@@ -240,10 +448,11 @@ local function enemy(s, e)
                 danger(s,h,"beam",7,1.6)
             end
         end
-    elseif t==E.ENTITY_VIS then
+    elseif t==E.ENTITY_VIS or (s.attackWindows and t==E.ENTITY_GLUTTONY and f.variant==0) then
         local sprite,npc=e:GetSprite(),e:ToNPC()
         local frame=sprite:GetFrame()
-        if sprite:GetAnimation():find("Attack") and frame<52 and npc then
+        local attack=sprite:GetAnimation()
+        if (t==E.ENTITY_VIS and attack:find("Attack") or attack:find("^Attack01")) and frame<52 and npc then
             -- Vis locks its firing axis before the beam exists. The first
             -- damaging frame was 29 in the Repentance attack animations.
             local vx,vy=npc.V1.X,npc.V1.Y
@@ -261,6 +470,7 @@ local function enemy(s, e)
     -- A leaper can already be landing at the player's former position
     -- while its collision is still switched off. Reserve that spot early.
     if t == E.ENTITY_LEAPER or t == E.ENTITY_HOPPER or t == E.ENTITY_MONSTRO
+        or (s.attackWindows and t==E.ENTITY_MINISTRO and e.GetSprite)
         or t == E.ENTITY_MONSTRO2 or t == E.ENTITY_MEGA_FATTY or t==E.ENTITY_PEEP then
         local anim=e:GetSprite():GetAnimation()
         if t==E.ENTITY_MONSTRO and anim=="Walk" and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
@@ -283,21 +493,143 @@ local function enemy(s, e)
                     and anim=="JumpDown" and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
                     f.downFrame,f.landX,f.landY=e:GetSprite():GetFrame(),pos.X,pos.Y
                 end
+                if s.attackWindows and anim=="Hop" and ((t==E.ENTITY_HOPPER and f.variant<=1)
+                    or t==E.ENTITY_LEAPER and f.variant==0) then
+                    hop(s,f,pos,e:GetSprite():GetFrame())
+                end
                 local radius=anim=="Hop" and 16 or max(37,f.r+13)
-                danger(s,{x=pos.X,y=pos.Y,vx=0,vy=0},"landing",radius,1.25)
+                local landing={x=pos.X,y=pos.Y,vx=0,vy=0}
+                -- A shadow can be crossed before impact. Treating it
+                -- as already solid traps Isaac on the wall side of it.
+                local descending=s.attackWindows and t==E.ENTITY_MONSTRO and f.variant==0 and anim=="JumpDown"
+                if descending and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
+                    local frame=e:GetSprite():GetFrame()
+                    if frame>=1 and frame<33 then
+                        landing.left=33-frame
+                        landing.safeFor=max(0,landing.left-4)
+                        local d2=(s.p.x-pos.X)^2+(s.p.y-pos.Y)^2
+                        if d2<(radius+52)^2 and (not s.descent or d2<s.descent.d2) then
+                            landing.d2=d2
+                            s.descent=landing
+                        end
+                    end
+                end
+                if not descending or e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
+                    danger(s,landing,"landing",radius,1.25)
+                end
                 if (pos.X-s.p.x)^2+(pos.Y-s.p.y)^2 < (radius+s.p.r+16)^2 then s.urgent=true end
             end
         end
     end
     f.boom = t == E.ENTITY_BOOMFLY or t == E.ENTITY_TICKING_SPIDER or t == E.ENTITY_FLY_BOMB
+    if s.attackWindows and not s.build.immune and e.ToNPC then
+        local n=e:ToNPC()
+        if n and n.GetChampionColorIdx and n:GetChampionColorIdx()==ChampionColor.BLACK then
+            f.boom=true
+        end
+    end
+    if s.attackWindows and t==E.ENTITY_LEECH and f.variant==2 then
+        f.leech=true
+        -- ZMHF V1LT t23364: the last hit can be followed by a blast.
+        -- Allow for volleys in flight while Isaac starts turning.
+        f.boom=f.hp<=3.05*s.build.damage*s.build.shots
+    end
     f.chaser = t==E.ENTITY_GLOBIN or t==E.ENTITY_BLACK_GLOBIN or t==E.ENTITY_CHARGER
         or t==E.ENTITY_CHARGER_L2 or t==E.ENTITY_LUST or t==E.ENTITY_MAW or t==E.ENTITY_GAPER
         or t==E.ENTITY_SPIDER or t==E.ENTITY_ATTACKFLY or t==E.ENTITY_LEECH
     f.knight = t == E.ENTITY_KNIGHT or t == E.ENTITY_FLOATING_KNIGHT or t == E.ENTITY_MASK_OF_INFAMY
     f.d = sqrt((f.x-s.p.x)^2 + (f.y-s.p.y)^2)
+    if s.attackWindows and t==E.ENTITY_BOIL and f.variant==0 and not s.build.melee and f.d<185 then
+        local sp=e:GetSprite()
+        if sp:GetAnimation()=="Shoot" and sp:GetFrame()<=14 then
+            -- A volley may already overlap the player on its first
+            -- moving frame. Leave the muzzle before the release.
+            danger(s,{x=f.x,y=f.y,vx=0,vy=0,sourceId=f.id,
+                safeFor=max(0,10-sp:GetFrame())},"landing",57,1.2)
+            if f.d<120 then s.urgent,s.chargeThreat=true,true end
+        end
+    end
     f.collides = e.EntityCollisionClass ~= EntityCollisionClass.ENTCOLL_NONE
+    if s.attackWindows and f.collides then
+        if t==E.ENTITY_LITTLE_HORN and f.variant==0 and not s.build.melee and s.build.range>=135 then
+            -- The first visible projectile can be just three updates
+            -- from contact. Keep a turning lane before the throw.
+            f.thrower=true
+        end
+        -- The ghost baby can fire on the first visible laser frame.
+        -- Preserve the horizontal lane while chasing the main body.
+        if t==E.ENTITY_GEMINI and f.variant==12 and not s.build.melee then
+            local h={x=f.x-1320,y=f.y,dx=2640,dy=0,vx=0,vy=f.vy*0.45,sourceId=f.id,
+                len2=2640^2,turn=0,safeFor=4,expires=14}
+            danger(s,h,"beam",19,1.25)
+        end
+        if t==E.ENTITY_BABY_PLUM and f.variant==0 and f.vx^2+f.vy^2>64 then
+            -- A moving volley originates behind the bouncing boss.
+            -- Allow time to leave its previous position between shots.
+            local trail={x=f.x,y=f.y,vx=0,vy=0,sourceId=f.id,safeFor=2,expires=10}
+            danger(s,trail,"landing",f.r+22,1.25)
+            if f.d<142 then s.urgent,s.chargeThreat=true,true end
+        end
+        f.erratic=t==E.ENTITY_MASK or t==E.ENTITY_MASK_OF_INFAMY or t==E.ENTITY_PARA_BITE
+            or t==E.ENTITY_HOMUNCULUS or (t==E.ENTITY_GLOBIN and f.variant==1)
+            or (t==E.ENTITY_PEEP and f.variant==11) or (t==E.ENTITY_VIS and f.variant==22)
+            or t==E.ENTITY_ARMYFLY or (t==E.ENTITY_ATTACKFLY and f.r>=15) or (t==E.ENTITY_LEAPER and f.variant==0)
+            or (t==E.ENTITY_MRMAW and f.variant==1) or (t==E.ENTITY_LITTLE_HORN and f.variant==1)
+            or (t==E.ENTITY_RAG_MEGA and f.variant==1) or (t==E.ENTITY_SPIDER and f.vx^2+f.vy^2>0.5)
+            or (t==E.ENTITY_GURGLE and f.vx^2+f.vy^2>4)
+            or t==E.ENTITY_MOTER
+        if t==E.ENTITY_LITTLE_HORN and f.variant==1 and f.d<185 and not s.build.melee
+            and (not s.orb or f.d<s.orb.d) then
+            s.orb=f
+        end
+        f.crowds=f.erratic or t==E.ENTITY_FATTY or t==E.ENTITY_GURGLING
+        if t==E.ENTITY_DINGLE and f.variant<=1 and f.vx^2+f.vy^2>=8^2 then
+            -- DVEJ Z9P1: the second dash went from 9.6 to 15 in eight
+            -- ticks. Keep the initial heading and cap the acceleration.
+            local speed=sqrt(f.vx^2+f.vy^2)
+            local limit=max(speed,15.6)
+            f.pathX,f.pathY={},{}
+            local distance=0
+            for t=1,21 do
+                distance=distance+min(limit,speed+0.75*t)
+                f.pathX[t],f.pathY[t]=f.x+distance*f.vx/speed,f.y+distance*f.vy/speed
+            end
+            f.newSpeed=limit
+            if f.d<210 then s.urgent,s.chargeThreat=true,true end
+        end
+        if f.crowds and f.d<190 then s.needSpace=true end
+        if t==E.ENTITY_MOMS_HEART and f.variant==1 and not s.build.melee then s.heart=f end
+    end
     if t==E.ENTITY_GEMINI and f.variant==0 and f.collides then s.gemini=f end
+    if s.attackWindows and t==E.ENTITY_CHUB and f.collides then
+        local anim=e:GetSprite():GetAnimation()
+        if anim:find("^WalkNormal") or anim:find("^WalkAttack") then
+            f.chargeHead=true
+        end
+    end
+    if s.attackWindows and t==E.ENTITY_POKY and f.variant==1 then
+        local n=e:ToNPC()
+        if n and n.TargetPosition and n.V1 and n.V1.X>0 and n.V1.Y>0 then
+            f.spikeDX,f.spikeDY=n.TargetPosition.X,n.TargetPosition.Y
+        end
+    end
     f.targetable = e:IsVulnerableEnemy() and not e:IsInvincible() and not e:HasMortalDamage() and f.collides
+    -- A grazing line through a rock corner can pass the tear grid test
+    -- while the closed Host cannot see Isaac. Query it from the NPC side.
+    if t==E.ENTITY_HOST and f.variant==0 and not f.targetable then
+        local origin=e.Position
+        f.sees=function(x,y) return room:CheckLine(origin,Vector(x,y),0,0,false,false) end
+    end
+    if s.attackWindows and t==E.ENTITY_ETERNALFLY and f.variant==0 then
+        local parent=e.Parent
+        if parent and parent:Exists() and parent.Type==E.ENTITY_LEECH and parent.Variant==2 then
+            local dx,dy=f.x-parent.Position.X,f.y-parent.Position.Y
+            local vx,vy=parent.Velocity.X,parent.Velocity.Y
+            if dx*dx+dy*dy<=64^2 and vx*vx+vy*vy<=20^2 then
+                f.orbit={id=parent.InitSeed,dx=dx,dy=dy,vx=vx,vy=vy}
+            end
+        end
+    end
     if s.attackWindows and t==E.ENTITY_COHORT and f.variant==0 and not f.collides then
         cohort(s,e,f)
     elseif s.attackWindows and t==E.ENTITY_PEEP and f.variant==1 and (f.sub==0 or f.sub==1) then
@@ -346,6 +678,13 @@ local function enemy(s, e)
     end
     if e.EntityCollisionClass ~= EntityCollisionClass.ENTCOLL_NONE and e.CollisionDamage > 0 then
         danger(s,f,"body",min(82,f.r), f.chaser and 1.55 or 1)
+    elseif s.attackWindows and f.collides and (f.boom or t==E.ENTITY_MULLIGAN and (f.variant==0 or f.variant==2))
+        and not s.build.immune and not s.build.melee and s.build.range>=120 then
+        -- 3Y1G KWJ4: no contact hazard was reported before a point-blank
+        -- burst. Reserve the possible blast even for harmless bodies.
+        f.boom=true
+        danger(s,{x=f.x,y=f.y,vx=f.vx,vy=f.vy,sourceId=f.id},"landing",83,1.15)
+        if f.d<110 then s.urgent=true end
     end
 end
 
@@ -383,8 +722,31 @@ local function projectile(s, e)
     local explosive = not s.build.immune and p:HasProjectileFlags(ProjectileFlags.EXPLODE)
     local smart = p:HasProjectileFlags(ProjectileFlags.SMART)
     h.accelerating=p:HasProjectileFlags(ProjectileFlags.ACCELERATE) or p:HasProjectileFlags(ProjectileFlags.DECELERATE)
+    h.slowed=s.attackWindows and p:HasProjectileFlags(ProjectileFlags.SLOWED)
+    if s.attackWindows and e.FrameCount and p:HasProjectileFlags(ProjectileFlags.SINE_VELOCITY) then
+        h.sineAge=e.FrameCount
+        h.newSpeed=2*sqrt(h.vx^2+h.vy^2)
+    end
     if p:HasProjectileFlags(ProjectileFlags.CHANGE_VELOCITY_AFTER_TIMEOUT) and p.ChangeTimeout>e.FrameCount then
         h.changeIn,h.newSpeed=p.ChangeTimeout-e.FrameCount,p.ChangeVelocity
+    end
+    if s.attackWindows and (p:HasProjectileFlags(ProjectileFlags.BLUE_FIRE_SPAWN)
+        or p:HasProjectileFlags(ProjectileFlags.FIRE_SPAWN)) then
+        -- A new fire can hurt on its spawn frame, before the next scan.
+        h.r=max(h.r,17)
+    end
+    if s.attackWindows and e.SpawnerType==E.ENTITY_MONSTRO and e.Variant==0
+        and not explosive and p.Height and p.Height< -48 and p.FallingAccel and p.FallingSpeed
+        and not p:HasProjectileFlags(ProjectileFlags.ANY_HEIGHT_ENTITY_HIT) then
+        -- High arcs can pass over an exit from the landing shadow.
+        -- Only defer the part comfortably above head height.
+        local z,v=p.Height,p.FallingSpeed
+        for t=1,14 do
+            v=0.9*v+p.FallingAccel+0.1
+            z=z+v
+            if z>=-44 then break end
+            h.safeFor=t-1
+        end
     end
     danger(s,h,"shot",max(h.r,4) + (smart and 3 or 0) + (explosive and 13 or 0),explosive and 1.6 or 1)
     if s.attackWindows and explosive then
@@ -410,15 +772,33 @@ local function laser(s,e)
         if h.expires then h.expires=h.expires+3 end
         local endpoint = l:GetEndPoint()
         h.dx, h.dy = endpoint.X - h.x, endpoint.Y - h.y
-        -- In 1.7.9b both side rays have a -35 visual offset included in
-        -- the endpoint, despite being locked to exactly 0 or 180 degrees.
-        if s.attackWindows and e.SpawnerType==E.ENTITY_PEEP and e.SpawnerVariant==1
+        if s.attackWindows and endpoint.X==0 and endpoint.Y==0 and l.AngleDegrees and e.Variant==1 then
+            local angle=math.rad(l.AngleDegrees)
+            h.dx,h.dy=1320*math.cos(angle),1320*math.sin(angle)
+        end
+        -- Bloat and Vis side rays include the visual offset (-35 or
+        -- -20) in the endpoint despite a 0 or 180 degree collision axis.
+        local sideRay=(e.SpawnerType==E.ENTITY_PEEP and e.SpawnerVariant==1)
+            or (e.SpawnerType==E.ENTITY_VIS and (e.SpawnerVariant==0 or e.SpawnerVariant==1))
+            or (e.SpawnerType==E.ENTITY_GLUTTONY and e.SpawnerVariant==0)
+            or (e.SpawnerType==E.ENTITY_GEMINI and e.SpawnerVariant==12)
+        if s.attackWindows and sideRay
             and e.Variant==1 and not l.IsActiveRotating and l.AngleDegrees
             and l.AngleDegrees%180==0 and e.PositionOffset
             and math.abs(h.dy-e.PositionOffset.Y)<0.5 then h.dy=0 end
         h.len2 = max(1,h.dx*h.dx+h.dy*h.dy)
         h.turn = l.IsActiveRotating and math.rad(l.RotationSpd) or 0
         h.delay = l.RotationDelay
+        if s.attackWindows and e.Variant==1 and not l.IsActiveRotating
+            and (not l.AngleDegrees or l.AngleDegrees%180==0)
+            and (h.dy==0 or math.abs(h.dy+20)<0.5) then
+            s.sideRays=s.sideRays or {}
+            s.sideRays[#s.sideRays+1]=h
+        end
+        if s.attackWindows and e.SpawnerType==E.ENTITY_PIN and e.SpawnerVariant==2 then
+            h.steered=true
+            h.r=max(h.r,22)
+        end
         danger(s,h,"beam",max(6,min(h.r,28)))
     end
 end
@@ -458,7 +838,15 @@ local function effect(s,e)
             and e.FrameCount==0 and (v==V.CREEP_GREEN or v==V.CREEP_RED) then
             h.r=max(40,h.r)
         end
-        danger(s,h,"pool",max(h.r,14*e:ToEffect().Scale),creep[v])
+        h.r=max(h.r,14*e:ToEffect().Scale)
+        if v==V.CREEP_BLACK and s.attackWindows then
+            -- An effect may precede its owner in the engine's entity list.
+            h.gush=e.SpawnerType==E.ENTITY_GUSH
+            s.black=s.black or {}
+            s.black[#s.black+1]=h
+        else
+            danger(s,h,"pool",h.r,creep[v])
+        end
     elseif hostileEffects[v] and not fromPlayer(e) then
         danger(s,sample(e),"fire",hostileEffects[v])
     end
@@ -500,16 +888,27 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
     s.p.fireDelay = max(0,player.FireDelay or 0)
     for _,e in ipairs(Isaac.GetRoomEntities()) do
         local t = e.Type
-        if not e:IsDead() then
+        if t==E.ENTITY_PITFALL and (e.Variant==1 or e.Variant==2) and s.attackWindows and not friendly(e) then
+            pitfall(s,e)
+        elseif not e:IsDead() then
             if t == E.ENTITY_PROJECTILE then projectile(s,e)
             elseif t == E.ENTITY_LASER then laser(s,e)
             elseif t == E.ENTITY_EFFECT then effect(s,e)
             elseif t == E.ENTITY_PICKUP then pickup(s,e)
             elseif t == E.ENTITY_SLOT then danger(s,sample(e),"slot",18,2)
-            elseif t == E.ENTITY_BOMB and not b.immune then
+            elseif t == E.ENTITY_BOMB and (not b.immune or e.Variant==BombVariant.BOMB_HOT) then
                 local bomb = e:ToBomb()
                 local h = sample(e)
                 h.age, h.fetus = e.FrameCount, bomb.IsFetus
+                if s.attackWindows and h.variant==BombVariant.BOMB_HOT and not fromPlayer(e) then
+                    -- KFW1 HP23: fire damage came from touching a moving
+                    -- bomb. Explosion immunity alone doesn't rule it out.
+                    local fire=sample(e)
+                    danger(s,fire,"fire",max(16,fire.r),2.5)
+                    if (fire.x-s.p.x)^2+(fire.y-s.p.y)^2<185^2 and fire.vx^2+fire.vy^2>4 then
+                        s.urgent,s.incoming,s.chargeThreat=true,true,true
+                    end
+                end
                 if h.variant==BombVariant.BOMB_SUPERTROLL then
                     h.hunter=true
                     h.d2=(h.x-s.p.x)^2+(h.y-s.p.y)^2
@@ -517,8 +916,10 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
                         s.hunter,s.urgent=h,true
                     end
                 end
-                s.bombs[#s.bombs+1] = h
-                danger(s,h,"blast",max(68,80*bomb.RadiusMultiplier), h.fetus and 0.75 or 1.5)
+                if not b.immune then
+                    s.bombs[#s.bombs+1] = h
+                    danger(s,h,"blast",max(68,80*bomb.RadiusMultiplier), h.fetus and 0.75 or 1.5)
+                end
             elseif t == E.ENTITY_TEAR and b.kind == "ludo" and e:ToTear():HasTearFlags(TearFlags.TEAR_LUDOVICO) then
                 s.cursor = sample(e)
             elseif t==E.ENTITY_TEAR and watchTnt and not b.immune then
@@ -528,7 +929,38 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
                 s.knifeFlying=true
             elseif t == E.ENTITY_FAMILIAR and b.character == PlayerType.PLAYER_LILITH
                 and e.Variant == FamiliarVariant.INCUBUS then s.origin = sample(e)
-            elseif t >= 10 and t < E.ENTITY_EFFECT then enemy(s,e) end
+            elseif t >= 10 and t < E.ENTITY_EFFECT then enemy(s,e,room) end
+        end
+    end
+    -- A Gush can cover an entire room in slowing terrain. Paying a hit
+    -- penalty per overlapping patch makes standing against a wall cheaper
+    -- than ever reaching a firing lane. Tar Boys can still attack through it.
+    for _,h in ipairs(s.black or {}) do
+        if (h.gush or s.gush) and not s.tarBoy then
+            s.slows=s.slows or {}
+            s.slows[#s.slows+1]=h
+        else
+            danger(s,h,"pool",h.r,creep[V.CREEP_BLACK])
+        end
+    end
+    s.black=nil
+    -- Q6JD 0ZR8: a double Vis keeps both side beams past Timeout=0.
+    -- Where the angle isn't available, require the opposing pair and
+    -- a common source at its midpoint before removing a render offset.
+    if s.sideRays and #s.sideRays>=2 then
+        for _,f in ipairs(s.foes) do
+            if f.type==E.ENTITY_VIS and f.variant==1 then
+                local left,right
+                for _,ray in ipairs(s.sideRays) do
+                    if math.abs(ray.y-f.y)<2 and math.abs(ray.x-f.x)<12 then
+                        if ray.dx< -32 then left=ray elseif ray.dx>32 then right=ray end
+                    end
+                end
+                if left and right and math.abs(left.dy-right.dy)<0.5 then
+                    left.dy,left.len2,left.expires=0,left.dx^2,nil
+                    right.dy,right.len2,right.expires=0,right.dx^2,nil
+                end
+            end
         end
     end
     -- Input can stop during Mom's introductory animation. Leave the
@@ -536,6 +968,7 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
     if s.mom and not s.stomp and s.frame<=8 and s.roomType==RoomType.ROOM_BOSS then
         danger(s,{x=320,y=280,vx=0,vy=0},"landing",56,1.6)
     end
+    Forecast.bombs(s)
     return s
 end
 return Sense

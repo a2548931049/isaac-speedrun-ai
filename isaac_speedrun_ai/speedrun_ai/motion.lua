@@ -1,6 +1,7 @@
 local Aim = include("speedrun_ai.aim")
 local Patrol = include("speedrun_ai.patrol")
 local Motion = {}
+local Forecast=include("speedrun_ai.forecast")
 local abs, min, max, sqrt = math.abs, math.min, math.max, math.sqrt
 local cos, sin = math.cos, math.sin
 
@@ -80,7 +81,10 @@ local function pickFiringPoint(s,arena,mem,f,cost)
     local laneDelay=f.priority>0 and 120 or 24
     if not s.boss and f.targetable and not (b.spectral or b.melee or b.remote or b.risky or b.wiz or s.origin)
         and f.stable>=5 and f.vx^2+f.vy^2<0.25 and dry>=max(laneDelay,2*b.delay)
-        and (not f.clear or (lane and lane.id==f.id)) then
+        -- A clear diagonal ray into a recess still cannot be hit by
+        -- cardinal tears. Commit to a reachable axis for a stalled Gush.
+        and (not f.clear or (lane and lane.id==f.id)
+            or (s.attackWindows and f.type==EntityType.ENTITY_GUSH and not b.analog and not b.homing)) then
         if f.priority>0 then avoidMuzzles(s,arena,cost) end
         lane=arena:firingLane(p,f,b,cost)
         if lane then
@@ -142,13 +146,24 @@ local function pickFiringPoint(s,arena,mem,f,cost)
             -- around the player. Otherwise two good firing lanes alternate.
             if stalled and abs(c.x-mem.badLane.x)+abs(c.y-mem.badLane.y)<72 then score = score + 126 end
             if score < best then
-                if not arena:line(c.x,c.y,f.lineX,f.lineY,b.spectral and not f.bait) then score=score+345 end
+                if not arena:line(c.x,c.y,f.lineX,f.lineY,b.spectral and not f.bait)
+                    or (f.sees and not f.sees(c.x,c.y)) then score=score+345 end
                 if score < best then best,idx=score,i end
             end
         end
     end
     mem.firingPoint = nil
-    if idx and idx ~= tree.start then
+    if idx and idx==tree.start and f.sees and not f.clear then
+        -- 1.19: the centre is visible but coasting even one unit short
+        -- of it keeps the Host shut. Step inside the visible part of it.
+        local c=arena.cells[idx]
+        local dx,dy=unit(c.x-p.x,c.y-p.y)
+        local x,y=c.x+6*dx,c.y+6*dy
+        if f.sees(x,y) and arena:walkable(p.x,p.y,x,y,p.r,cost) then
+            return {x=x,y=y}
+        end
+        if f.sees(c.x,c.y) then return {x=c.x,y=c.y} end
+    elseif idx and idx ~= tree.start then
         if s.nearPatrol then
             local guide=Patrol.guide(s,arena,cost,tree,tree.start,idx)
             if guide then
@@ -179,6 +194,50 @@ local function wallCost(a,x,y,r)
     return max(0,55+r-edge)
 end
 
+-- Only reserve a turn for a closing, moving blast zone. A stationary
+-- explosive or a contact enemy with its own path keeps the usual scoring.
+local function closingBurst(s)
+    local p=s.p
+    if not s.attackWindows or s.incoming or p.inv>0 or s.build.immune or s.build.melee then return false end
+    for _,f in ipairs(s.foes) do
+        if f.boom and f.collides and f.d<185 and (p.x-f.x)*f.vx+(p.y-f.y)*f.vy>3*f.d then
+            for _,h in ipairs(s.hazards) do
+                if h.hazard=="landing" and h.sourceId==f.id and h.vx==f.vx and h.vy==f.vy then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Pick a space beyond the landing disc while it can still be crossed.
+-- The normal evaluator checks intermediate positions against all other
+-- hazards, including a second Monstro that has already landed.
+local function jumpExit(s,a,cost)
+    local j,p=s.descent,s.p
+    if not j or j.left<9 then return end
+    local reach=min(168,(j.left-6)*s.build.moveSpeed)
+    local best,point
+    for i=2,#directions do
+        local dir=directions[i]
+        local x=max(a.x0+36,min(a.x0+(a.width-1)*40-36,p.x+dir[1]*reach))
+        local y=max(a.y0+36,min(a.y0+(a.size/a.width-1)*40-36,p.y+dir[2]*reach))
+        local gap=sqrt((x-j.x)^2+(y-j.y)^2)-j.r-p.r
+        if gap>8 and a:walkable(p.x,p.y,x,y,p.r,cost) then
+            local score=min(gap,75)-wallCost(a,x,y,p.r)*0.55
+            for _,h in ipairs(s.hazards) do
+                if h~=j and (h.hazard=="body" or h.hazard=="landing") then
+                    local d=Danger.separation(h,p.x,p.y,x,y,0,min(j.left,12))
+                    score=score-3*max(0,h.r+p.r+20-sqrt(d))
+                end
+            end
+            if not best or score>best then best,point=score,{x=x,y=y} end
+        end
+    end
+    return point
+end
+
 -- Test actual lateral exits, including inner walls in non-rectangular rooms.
 -- Keep a way to turn, but never score a cramped position like an actual hit.
 local function retreatCost(a,x,y,r)
@@ -192,7 +251,15 @@ end
 
 -- Under converging fire, keep room to turn at both the midpoint and
 -- the end of the plan. Cap the pull toward the middle in larger rooms.
-local function spaceCost(a,x,y,r,vx,vy)
+local function spaceCost(s,a,x,y,r,vx,vy)
+    if s.heart then
+        -- In a radial barrage the middle is the muzzle. Keep room to
+        -- cross between consecutive rays away from the spawning point.
+        local dx,dy=x-s.heart.x,y-s.heart.y
+        local radius=min(162,s.build.range*0.85)
+        local gap=sqrt(dx*dx+dy*dy)-radius
+        return min(450,gap*gap*0.035)+2*wallCost(a,x,y,r)
+    end
     local dx=x-(a.x0+20*(a.width-1))
     local dy=y-(a.y0+20*(a.size/a.width-1))
     local d2=min(180^2,dx*dx+dy*dy)
@@ -230,10 +297,29 @@ end
 -- A command is evaluated for up to 14 ticks. Only its first tick is ever
 -- executed. The next decision starts from the real position and velocity.
 local stops = Danger.times
+-- At the inside edge of a wall (e.g. x=570 with size 10), the extra
+-- 0.6 planning margin can make even a parallel slide look impossible.
+-- Use the measured footprint there, and recheck it next update.
+local function dodgeRadius(s,a)
+    if s.dodgeRadius then return s.dodgeRadius end
+    local p=s.p
+    local r=min(15,max(8,p.r+0.6))
+    -- A stationary warning can also require a wall slide. If the padded
+    -- radius already intersects a wall, a legal move along it must not
+    -- look like standing still inside the rollout.
+    if (s.incoming or s.descent or s.urgent) and not a:free(p.x,p.y,r,nil,s.fight)
+        and (s.boss or select(2,retreatCost(a,p.x,p.y,p.r))>=2) then
+        r=min(r,max(2,p.r-0.05))
+        if not a:free(p.x,p.y,r,nil,s.fight) then r=max(2,r-1) end
+    end
+    s.dodgeRadius=r
+    return r
+end
+
 local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     local p,b = s.p,s.build
     local surrounded=s.surrounded
-    local aimWeight=surrounded and 0.06 or 1
+    local aimWeight=surrounded and 0.06 or s.rotors and 0.12 or s.chargeThreat and 0.2 or 1
     if surrounded then point=nil end
     -- Player.Velocity is sampled after friction. For a speed-1 player the
     -- observed cruise values were 4.36 velocity and 8.7 units per logic tick.
@@ -241,7 +327,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     local x,y,vx,vy,t0 = p.x,p.y,2*p.vx,2*p.vy,0
     if abs(ax)<0.025 then ax=0 end
     if abs(ay)<0.025 then ay=0 end
-    local radius = min(15,max(8,p.r+0.6))
+    local radius = dodgeRadius(s,arena)
     local loss = ((ax-mem.mx)^2+(ay-mem.my)^2)*1.65
     local chase=s.pursuit
     local cx,cy,cvx,cvy
@@ -278,7 +364,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         end
         vx,vy=accelerate(vx,vy,ax,ay,b.moveSpeed)
         u,v=u+vx*0.272,v+vy*0.272
-        local surface = s.fight and true or nil
+        local surface = s.fight and true or s.fixedSpikes and "fixed" or nil
         if not arena:free(u,v,radius,nil,surface) or (dt==3 and not arena:free((x+u)/2,(y+v)/2,radius,nil,surface)) then
             hitWall = true
             if arena:free(u,y,radius,nil,surface) then v,vy=y,0
@@ -289,6 +375,22 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         if #s.steps[j]>0 then
             loss = loss + Danger.loss(s.steps[j],x,y,u,v)*(1.12-0.055*t)*(s.crossfire and 2.5 or 1)
         end
+        if s.coverX and (j==3 or j==6) then
+            loss=loss+28*sqrt((s.coverX-u)^2+(s.coverY-v)^2)
+        end
+        -- The warning is renewed every tick. Do not keep deferring
+        -- the sidestep as its source slides toward the player.
+        if s.ghost and j<=3 then
+            local h=s.ghost
+            local gap=s.ghostSide*(v-h.y-t*h.vy)-p.r-19
+            loss=loss+80*max(0,4-gap)^2
+        end
+        if s.preparing and (j==3 or j==6) then
+            loss=loss+Forecast.cost(s.preparing,u,v,t)
+        end
+        if s.bombLanes and (j==3 or j==6) then
+            loss=loss+Forecast.bombCost(s.bombLanes,u,v)
+        end
         -- The chasing twin turns *after* we turn. Straight-line hazard
         -- sweeps alone can reward circling back across its path (5.2052).
         -- Carry its projected position through each candidate's turn.
@@ -297,15 +399,25 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
             for k=0,dt-1 do
                 local rx,ry=x+k*dx-cx,y+k*dy-cy
                 local scale=chase.pace/max(1,sqrt(rx*rx+ry*ry))
-                cvx,cvy=0.5*(cvx+rx*scale),0.5*(cvy+ry*scale)
+                local drag=chase.drag or 0.5
+                cvx,cvy=drag*cvx+(1-drag)*rx*scale,drag*cvy+(1-drag)*ry*scale
                 cx,cy=cx+cvx,cy+cvy
             end
             local gap=sqrt((cx-u)^2+(cy-v)^2)-chase.r-p.r
-            loss=loss+max(0,24-gap)^2*(1-0.04*t)
-            if gap<3 then loss=loss+1500 end
+            if chase.blast then
+                -- Keep an exit after the initial impulse decays and the
+                -- hunter turns back. The straight sweep is still scored.
+                loss=loss+max(0,40-gap)*t*t/10
+            else
+                loss=loss+max(0,24-gap)^2*(1-0.04*t)
+                if gap<3 then loss=loss+1500 end
+            end
         end
         if loss > best + 20 then return loss end
         x,y,t0 = u,v,t
+        if s.rotors and (j==3 or j==6) then
+            loss=loss+0.35*spaceCost(s,arena,x,y,p.r)
+        end
         if s.turnSpace and (j==3 or j==6) then
             local depth=s.turnSpace[arena:index(x,y)] or 0
             loss=loss+min(5,depth)*(j==3 and 48 or 120)
@@ -359,8 +471,11 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
             end
         end
         if j == 3 then
-            if s.rush then loss=loss+retreatCost(arena,x,y,p.r)*0.7 end
-            if surrounded then loss=loss+spaceCost(arena,x,y,p.r)
+            -- An imminent charge can leave just one narrow sidestep.
+            -- Keep collision costs but defer the preference for open space
+            -- until the player is out of the predicted lane.
+            if s.rush and not s.chargeThreat then loss=loss+retreatCost(arena,x,y,p.r)*0.7 end
+            if surrounded then loss=loss+spaceCost(s,arena,x,y,p.r)
             elseif s.volley then loss=loss+wallCost(arena,x,y,p.r) end
             if point then scoreAtMid = sqrt((x-point.x)^2+(y-point.y)^2)
             elseif f then scoreAtMid = Aim.cost(x,y,f,b,f.mid,vx,vy) end
@@ -376,6 +491,13 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         end
     end
     -- Prefer a sidestep over outrunning a bullet straight into a dead end.
+    if s.closingBurst then
+        -- Keep at least one axis open beyond the 14-tick endpoint. Allow
+        -- a slide along a single wall. This is not a collision radius.
+        local dx=min(x-arena.x0,arena.x0+(arena.width-1)*40-x)-20-p.r
+        local dy=min(y-arena.y0,arena.y0+(arena.size/arena.width-1)*40-y)-20-p.r
+        loss=loss+18*min(60,max(0,110-max(dx,dy)))
+    end
     -- The endpoint should still be safe if we stop there to fire.
     local linger=#s.steps[7]>0 and Danger.loss(s.steps[7],x,y,x,y) or 0
     loss=loss+(surrounded and 0.01 or 0.09)*linger
@@ -384,7 +506,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     elseif f then
         loss = loss + aimWeight*(scoreAtMid*0.74 + Aim.cost(x,y,f,b,f.far,vx,vy))
         if surrounded then
-            loss=loss+spaceCost(arena,x,y,p.r,vx,vy)
+            loss=loss+spaceCost(s,arena,x,y,p.r,vx,vy)
         elseif f.clear and not arena:line(x,y,f.lineX,f.lineY,b.spectral) then loss=loss+70 end
         if loss>best+20 then return loss end
         if not b.melee then
@@ -397,7 +519,7 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         end
     end
     if s.volley and not surrounded then loss=loss+2*wallCost(arena,x,y,p.r) end
-    if s.rush then loss=loss+retreatCost(arena,x,y,p.r) end
+    if s.rush and not s.chargeThreat then loss=loss+retreatCost(arena,x,y,p.r) end
     if hitWall and mem.stuck > 4 then loss=loss+75 end
     if mem.stuck>5 and (x-p.x)^2+(y-p.y)^2<20^2 then loss=loss+120 end
     if s.mom and not b.melee then
@@ -523,6 +645,47 @@ local function wallTurn(s,a,m,cost)
     return {mx=dx,my=dy,action="escape"}
 end
 
+-- Two pursuers can close both ends of a short retreat along the wall.
+-- If they are still far apart and freshly spawned, use an open centre
+-- lane while they are turning. Abort on any new danger or obstruction.
+local function splitEscape(s,a,m,cost)
+    local p=s.p
+    if s.fight or not s.hunter or #s.bombs~=2 or m.escape or m.stuck>=2 then return end
+    local one,two=s.bombs[1],s.bombs[2]
+    if not one.hunter or not two.hunter or #cost.guards>0 then return end
+    for _,z in ipairs(s.hazards) do if not z.hunter then return end end
+    local plan=m.splitEscape
+    if plan and plan.last==s.time-1 and plan.untilTime>s.time
+        and (one.id==plan.a or two.id==plan.a) and (one.id==plan.b or two.id==plan.b) then
+        local dx,dy=plan.x-p.x,plan.y-p.y
+        if dx*dx+dy*dy<40^2 or not a:walkable(p.x,p.y,plan.x,plan.y,p.r+1,cost) then return end
+        plan.last=s.time
+        if s.time<plan.wait and s.hunter.d2>115^2 then return {mx=0,my=0,action="escape"} end
+        plan.wait=s.time
+        local mx,my=unit(dx,dy)
+        return {mx=mx,my=my,action="escape"}
+    end
+    if max(one.age,two.age)>6 or s.build.moveSpeed<6.5 then return end
+    local dx,dy=(one.x+two.x)/2-p.x,(one.y+two.y)/2-p.y
+    local d=sqrt(dx*dx+dy*dy)
+    if d<160 or d>28*s.build.moveSpeed+50 then return end
+    dx,dy=dx/d,dy/d
+    local spread=abs((one.x-two.x)*dy-(one.y-two.y)*dx)
+    local skew=abs((one.x-two.x)*dx+(one.y-two.y)*dy)
+    if spread<130 or skew>38 then return end
+    local reach=d+195
+    local x,y=p.x+dx*reach,p.y+dy*reach
+    if not a:walkable(p.x,p.y,x,y,p.r+3,cost) then return end
+    -- FABW EVVQ exploded at age 74. Budget three ticks for acceleration
+    -- and stop waiting earlier if either pursuer closes the initial gap.
+    local wait=max(0,min(35,71-math.ceil(reach/s.build.moveSpeed)-max(one.age,two.age)))
+    m.splitEscape={x=x,y=y,last=s.time,wait=s.time+wait,untilTime=s.time+wait+math.ceil(reach/s.build.moveSpeed)+6,
+        a=one.id,b=two.id}
+    return {mx=0,my=0,action="escape"}
+end
+
+local Hunt=include("speedrun_ai.hunt")
+
 -- After a clear the pursuer turns with us. Compare bends in both
 -- directions, keeping the second leg inside the room. A newly observed
 -- projectile, trap or other hazard goes back to the joint dodge planner.
@@ -640,6 +803,19 @@ local function evadeRush(s,a,m,cost)
     return point
 end
 
+-- A square strictly inside this Chebyshev clearance cannot touch a
+-- blocked cell. Outside it every sample still uses the full footprint.
+local function openBox(a,p,r)
+    local gap=min(p.x-a.x0,a.x0+(a.width-1)*40-p.x,p.y-a.y0,a.y0+(a.size/a.width-1)*40-p.y)
+    for i=0,a.size-1 do
+        local c=a.cells[i]
+        if c.blocked or c.trap or c.spikes then
+            gap=min(gap,max(abs(c.x-p.x),abs(c.y-p.y)))
+        end
+    end
+    return gap-20-r
+end
+
 -- When even an early turn predicts contact, search a few distinct
 -- corridors through the volley. Group states by where inertia takes
 -- them, so braking and accelerating at the same point stay distinct.
@@ -656,15 +832,19 @@ local function weave(s,a)
     -- A tight ring needs finer separation between viable inputs.
     -- Preserve the cheaper search when most shots belong to later waves.
     local tight=close>=10 and close>=0.75*total
-    local width,spacing=tight and 32 or 16,tight and 4 or 6
+    local refine=s.attackWindows and tight
+    local width,spacing=refine and 64 or tight and 32 or 16,refine and 3 or tight and 4 or 6
     local frontier={{x=p.x,y=p.y,vx=2*p.vx,vy=2*p.vy,loss=0}}
-    local radius=min(15,max(8,p.r+0.6))
+    local radius=dodgeRadius(s,a)
+    local gap=openBox(a,p,radius)
+    local left,right,top,bottom=p.x-gap,p.x+gap,p.y-gap,p.y+gap
     local function cheaper(u,v)
         if u.loss==v.loss then return u.cell<v.cell end
         return u.loss<v.loss
     end
     for j=1,6 do
         local nextLayer,cells={},{}
+        local ceiling=math.huge
         local dt=stops[j]-(stops[j-1] or 0)
         for i=1,min(width,#frontier) do
             local from=frontier[i]
@@ -676,15 +856,28 @@ local function weave(s,a)
                     local dx,dy=accelerate(vx,vy,dir[1],dir[2],s.build.moveSpeed)
                     x,y=x+0.728*vx+0.272*dx,y+0.728*vy+0.272*dy
                     vx,vy=dx,dy
-                    if not a:free(x,y,radius) then open=false break end
+                    if (x<=left or x>=right or y<=top or y>=bottom)
+                        and not a:free(x,y,radius) then open=false break end
                 end
-                if open then
-                    local loss=Danger.loss(s.steps[j],from.x,from.y,x,y)
+                if open and from.loss<=ceiling then
+                    local cell=((x+2*vx)//spacing)*4096+(y+2*vy)//spacing
+                    local node=cells[cell]
+                    -- Subsequent penalties are nonnegative. A cheaper prefix
+                    -- in the same cell can reject this state without scoring.
+                    local loss=1000
+                    if not node or from.loss<node.loss then
+                        loss=Danger.loss(s.steps[j],from.x,from.y,x,y,1000)
+                    end
                     if loss<1000 then
-                        local cell=((x+2*vx)//spacing)*4096+(y+2*vy)//spacing
                         loss=from.loss+loss*(1.12-0.055*stops[j])+wallCost(a,x,y,p.r)*0.2
-                        if j==6 then loss=loss+spaceCost(a,x,y,p.r,vx,vy)*0.1 end
-                        local node=cells[cell]
+                        if j==6 then
+                            loss=loss+spaceCost(s,a,x,y,p.r,vx,vy)*0.1
+                        elseif refine and (not node or loss<node.loss) then
+                            -- When several paths reach the same narrow gap,
+                            -- prefer one whose momentum still leaves a way out.
+                            -- A future cost changes ranking, never hit geometry.
+                            loss=loss+0.45*Danger.loss(s.steps[j+1],x,y,x+2*vx,y+2*vy)
+                        end
                         if not node then
                             node={cell=cell}
                             cells[cell],nextLayer[#nextLayer+1]=node,node
@@ -692,6 +885,7 @@ local function weave(s,a)
                         if not node.loss or loss<node.loss then
                             node.x,node.y,node.vx,node.vy=x,y,vx,vy
                             node.loss,node.prev,node.dir=loss,from,dir
+                            if j==6 then ceiling=min(ceiling,loss) end
                         end
                     end
                 end
@@ -701,7 +895,7 @@ local function weave(s,a)
         table.sort(nextLayer,cheaper)
         frontier=nextLayer
     end
-    local path,node={},frontier[1]
+    local path,node={keep=refine and 4 or 1},frontier[1]
     for j=6,1,-1 do
         for t=(stops[j-1] or 0)+1,stops[j] do path[t]=node.dir end
         node=node.prev
@@ -716,7 +910,7 @@ local function remainder(s,a,plan)
     local p=s.p
     local x,y,vx,vy=p.x,p.y,2*p.vx,2*p.vy
     local offset=s.time-plan.time
-    if offset~=1 then return end
+    if offset<1 or offset>(plan.keep or 1) then return end
     for j=1,6 do
         local u,v=x,y
         for t=(stops[j-1] or 0)+1,stops[j] do
@@ -724,7 +918,7 @@ local function remainder(s,a,plan)
             local dx,dy=accelerate(vx,vy,d and d[1] or 0,d and d[2] or 0,s.build.moveSpeed)
             u,v=u+0.728*vx+0.272*dx,v+0.728*vy+0.272*dy
             vx,vy=dx,dy
-            if not a:free(u,v,p.r+0.6) then return end
+            if not a:free(u,v,dodgeRadius(s,a)) then return end
         end
         if Danger.loss(s.steps[j],x,y,u,v)>=1000 then return end
         x,y=u,v
@@ -732,11 +926,139 @@ local function remainder(s,a,plan)
     return plan[offset+1]
 end
 
+-- A shot at the wall can overlap Isaac for one tick between the
+-- two-tick planning samples. If the chosen command actually clips
+-- a shot next tick, test a small stick adjustment before publishing.
+local function correctContact(s,a,mx,my)
+    if not s.imminent then return mx,my end
+    local p=s.p
+    local function clearance(dx,dy)
+        local vx,vy=accelerate(2*p.vx,2*p.vy,dx,dy,s.build.moveSpeed)
+        local x=p.x+1.456*p.vx+0.272*vx
+        local y=p.y+1.456*p.vy+0.272*vy
+        if not a:free(x,p.y,p.r) then x=p.x end
+        if not a:free(x,y,p.r) then y=p.y end
+        local gap=math.huge
+        for _,h in ipairs(s.imminent) do
+            gap=min(gap,sqrt((x-h.x)^2+(y-h.y)^2)-h.r)
+        end
+        return gap
+    end
+    local best=clearance(mx,my)
+    if best>=0 then return mx,my end
+    local x,y=mx,my
+    for i=1,#directions do
+        local d=directions[i]
+        local change=(d[1]-mx)^2+(d[2]-my)^2
+        if change<=1.01 then
+            local gap=clearance(d[1],d[2])-0.1*change
+            if gap>best then best,x,y=gap,d[1],d[2] end
+        end
+    end
+    if best>=0 then return x,y end
+    return mx,my
+end
+
+-- Near a wall, backing away from the closest enemy can leave no exit from
+-- the group. Check a sustained sidestep against all pursuers. Defer to the
+-- normal joint planner for fast pairs, incoming shots and other hazards.
+local function escapeLane(s,a,mx,my)
+    if not s.attackWindows or not s.chased or s.build.melee or s.p.inv>0 or s.boss
+        or #s.hazards<3 or #s.hazards>10 or s.preparing or s.pursuit then return mx,my end
+    local p,speed=s.p,s.build.moveSpeed
+    local n,nearest=0,math.huge
+    for _,h in ipairs(s.hazards) do
+        if not h.chaser or h.hazard~="body" or h.boom or h.pathX or not h.d then return mx,my end
+        if h.d<180 then
+            -- Accelerating from rest covers about 14 cruise steps in 18
+            -- ticks. A useful lane needs a full body clearance left over.
+            if h.vx*h.vx+h.vy*h.vy>max(0,(14*speed-h.r-p.r)/18)^2 then return mx,my end
+            n,nearest=n+1,min(nearest,h.d-p.r-h.r)
+        end
+    end
+    if n<3 or nearest>120 then return mx,my end
+    -- Along a single open wall the ordinary firing plan still has two
+    -- escape directions. Intervene only if both axes are constrained.
+    local function closed(dx,dy)
+        return not a:free(p.x+dx,p.y+dy,p.r) or not a:free(p.x+2*dx,p.y+2*dy,p.r)
+    end
+    if not (closed(-40,0) or closed(40,0)) or not (closed(0,-40) or closed(0,40)) then return mx,my end
+    local r=p.r
+    local left,right=a.x0+20+r,a.x0+(a.width-1)*40-20-r
+    local top,bottom=a.y0+20+r,a.y0+(a.size/a.width-1)*40-20-r
+    local xs,ys={},{}
+    local function grade(dx,dy)
+        if abs(dx)<0.025 then dx=0 end
+        if abs(dy)<0.025 then dy=0 end
+        local x,y,vx,vy=p.x,p.y,2*p.vx,2*p.vy
+        for t=1,18 do
+            local nx,ny=accelerate(vx,vy,dx,dy,speed)
+            local u,v=x+0.728*vx+0.272*nx,y+0.728*vy+0.272*ny
+            if u<left or u>right then u,nx=max(left,min(right,u)),0 end
+            if v<top or v>bottom then v,ny=max(top,min(bottom,v)),0 end
+            if not a:free(u,v,r) then return -math.huge end
+            x,y,vx,vy=u,v,nx,ny
+            xs[t],ys[t]=x,y
+        end
+        -- Simulate turning toward our *candidate* position. In the first
+        -- six ticks also veto a pass through the observed straight course.
+        local worst,final=30,130
+        for _,h in ipairs(s.hazards) do
+            local cx,cy,hx,hy=h.x,h.y,h.vx,h.vy
+            local pace=max(3,sqrt(hx*hx+hy*hy))
+            local px,py=p.x,p.y
+            for t=1,18 do
+                local ex,ey=px-cx,py-cy
+                local k=0.3*pace/max(1,sqrt(ex*ex+ey*ey))
+                hx,hy=0.7*hx+ex*k,0.7*hy+ey*k
+                cx,cy=cx+hx,cy+hy
+                px,py=xs[t],ys[t]
+                local d2=(px-cx)^2+(py-cy)^2
+                if t<=6 then d2=min(d2,(px-h.x-t*h.vx)^2+(py-h.y-t*h.vy)^2) end
+                local gap=sqrt(d2)-r-h.r
+                if gap<1 then return -math.huge end
+                worst=min(worst,gap)
+                if t==18 then final=min(final,gap) end
+            end
+        end
+        return min(20,worst)*3+final+0.35*sqrt((x-p.x)^2+(y-p.y)^2)-0.45*retreatCost(a,x,y,r)
+    end
+    -- Retain the firing plan unless a different lane is clearly better.
+    local best=grade(mx,my)+15
+    for i=2,#directions do
+        local d=directions[i]
+        local score=grade(d[1],d[2])
+        if score>best then best,mx,my=score,d[1],d[2] end
+    end
+    return mx,my
+end
+
+local Twins=include("speedrun_ai.twins")
+
+local function combatInput(s,arena,mem,f,point,mx,my)
+    local nx,ny=accelerate(2*s.p.vx,2*s.p.vy,mx,my,s.build.moveSpeed)
+    s.launchX,s.launchY=s.p.vx*0.54+nx*0.33,s.p.vy*0.54+ny*0.33
+    local aim=Aim.opportunity(s,f)
+    local sx,sy = Aim.fire(s,arena,mem,aim)
+    mem.lastShotX,mem.lastShotY = sx,sy
+    local action = (s.withdraw or s.hunter) and "escape" or s.recovery and "heal" or (point and "flank" or (s.urgent and "dodge" or "fight"))
+    return {mx=mx,my=my,sx=sx,sy=sy,action=action,target=f,aim=aim}
+end
+
 function Motion.combat(s,arena,mem,cost,cfg)
-    local dash=wallTurn(s,arena,mem,cost) or runout(s,arena,mem,cost)
-    if dash then return dash end
-    if s.lobber and not (s.build.immune or s.build.melee or s.build.flying)
-        and (s.strikes or (mem.dry or 0)<90) then
+    Forecast.prepare(s,mem,arena)
+    if s.kickedHunter then
+        -- The old escape leg assumed normal pursuit, before the impulse.
+        mem.turn,mem.splitEscape,mem.chestRun,mem.bend,mem.retreat=nil,nil,nil,nil,nil
+    else
+        local dash=wallTurn(s,arena,mem,cost) or splitEscape(s,arena,mem,cost)
+            or Hunt.escape(s,arena,mem,cost,directions,accelerate) or runout(s,arena,mem,cost)
+        if dash then return dash end
+    end
+    local mixed=Hunt.mixed(s,arena,mem,cost,accelerate)
+    if mixed then return mixed end
+    if (s.lobber and not (s.build.immune or s.build.melee or s.build.flying)
+        and (s.strikes or (mem.dry or 0)<90)) or (s.needSpace and not s.build.melee) then
         s.turnSpace=arena:turnSpace()
     end
     if s.rolling then
@@ -744,14 +1066,33 @@ function Motion.combat(s,arena,mem,cost,cfg)
             if e.roll then Patrol.roll(e,arena,mem.tracksAt==s.time-1 and mem.tracks[e.id]) end
         end
     end
-    Danger.prepare(s,mem,cfg)
-    local twin=s.gemini
+    Danger.prepare(s,mem,cfg,arena)
+    s.closingBurst=closingBurst(s)
+    -- Mixed groups cannot use the dedicated all-hunter escape search.
+    -- Preserve the observed initial velocity for each proposed route.
+    if s.attackWindows and s.hunter and not s.fight and #s.bombs>1 then
+        local b=s.hunter
+        for _,h in ipairs(s.bombs) do
+            if h.variant==BombVariant.BOMB_TROLL then
+                s.pursuit={x=b.x,y=b.y,vx=b.vx,vy=b.vy,r=b.r,drag=0.8,pace=5,blast=true}
+                break
+            end
+        end
+    end
+    local twin,slideX,slideY=s.gemini
+    if not twin then twin,slideX,slideY=Twins.prepare(s,arena,mem,cost,accelerate) end
     if s.attackWindows and twin and twin.d<165 and not s.build.melee and s.p.inv<12 then
         local speed=sqrt(twin.vx^2+twin.vy^2)
         if speed>3 then
             twin.pace=max(6.2,speed)
             s.pursuit=twin
         end
+    end
+    if s.orb and not s.pursuit and s.p.inv<12 then
+        -- The dark ball turns gradually, unlike the chasing twin.
+        -- Carry its existing momentum into the next steering update.
+        s.orb.pace,s.orb.drag=9,0.95
+        s.pursuit=s.orb
     end
     local lastShot=#s.foes==1 and s.foes[1].hp<=s.build.damage and not s.urgent
     if s.chased and not s.rush and not lastShot then
@@ -761,7 +1102,12 @@ function Motion.combat(s,arena,mem,cost,cfg)
         s.cornered=s.rush
     end
     local f = Aim.select(s,arena,mem)
-    local point = s.withdraw or escapeChaser(s,arena,mem,cost) or s.recovery or evadeRush(s,arena,mem,cost)
+    if slideX then
+        mem.weave=nil
+        return combatInput(s,arena,mem,f,nil,slideX,slideY)
+    end
+    local point = s.withdraw or escapeChaser(s,arena,mem,cost) or jumpExit(s,arena,cost)
+        or s.recovery or evadeRush(s,arena,mem,cost)
     if not point and s.bloat then
         point=splashExit(s,arena,cost)
         s.bloat.exit=point
@@ -794,8 +1140,9 @@ function Motion.combat(s,arena,mem,cost,cfg)
         if loss < best then best,mx,my = loss,dir[1],dir[2] end
     end
     -- The ordinary four-tick lead-in can already put us on a collision
-    -- course. Only expand earlier turns when all ordinary plans look bad.
-    if s.surrounded and best>350 then
+    -- course. A rushing Leech and its fly can also close opposite exits
+    -- in that interval. Try a two-tick lead-in only under high pressure.
+    if (s.surrounded or s.chargeThreat) and best>350 then
         prefix.stop=1
         for _,dir in ipairs(directions) do
             local x,y=dir[1],dir[2]
@@ -835,22 +1182,22 @@ function Motion.combat(s,arena,mem,cost,cfg)
             if loss<best then best,mx,my=loss,x,y end
         end
     end
-    if s.surrounded and s.crossfire and best>1800 and s.p.inv<=4 then
+    -- In a tight ring even a single turn toward a temporary gap
+    -- can throw away a viable crossing. Recheck the next two intervals
+    -- against live positions before replacing that plan.
+    local keep=mem.weave and (mem.weave.keep or 1)>1 and best>350
+    if s.surrounded and s.crossfire and (best>1800 or keep) and s.p.inv<=4 then
         local dir=remainder(s,arena,mem.weave)
         if not dir then
-            local plan=weave(s,arena)
+            local plan=best>1800 and weave(s,arena) or nil
             if plan then plan.time,dir=s.time,plan[1] end
             mem.weave=plan
         end
         if dir then mx,my=dir[1],dir[2] end
     else mem.weave=nil end
-    local nx,ny=accelerate(2*s.p.vx,2*s.p.vy,mx,my,s.build.moveSpeed)
-    s.launchX,s.launchY=s.p.vx*0.54+nx*0.33,s.p.vy*0.54+ny*0.33
-    local aim=Aim.opportunity(s,f)
-    local sx,sy = Aim.fire(s,arena,mem,aim)
-    mem.lastShotX,mem.lastShotY = sx,sy
-    local action = (s.withdraw or s.hunter) and "escape" or s.recovery and "heal" or (point and "flank" or (s.urgent and "dodge" or "fight"))
-    return {mx=mx,my=my,sx=sx,sy=sy,action=action,target=f,aim=aim}
+    mx,my=escapeLane(s,arena,mx,my)
+    mx,my=correctContact(s,arena,mx,my)
+    return combatInput(s,arena,mem,f,point,mx,my)
 end
 
 -- The arena ends at the inside tile of an open door. Its usual wall
@@ -876,8 +1223,23 @@ local function safeDoor(s,g,mx,my)
 end
 
 local function steer(s,arena,mem,cfg,point,mx,my,door)
+    Forecast.prepare(s,mem,arena)
+    -- A lingering projectile can push a post-clear dodge off the planned
+    -- route. Ground spikes do damage but cannot physically stop a slide.
+    -- Keep route planning and the separate timed crossing controller intact.
+    if not s.fight and not s.build.flying and arena.spikes then
+        local reach=60+15*s.build.moveSpeed
+        for _,tile in ipairs(arena.spikes) do
+            if tile.kind==GridEntityType.GRID_SPIKES and not tile.blocked
+                and (tile.x-s.p.x)^2+(tile.y-s.p.y)^2<reach^2 then
+                s.fixedSpikes=true
+                s.hazards[#s.hazards+1]={x=tile.x,y=tile.y,vx=0,vy=0,r=18,
+                    weight=1.6,hazard="spike"}
+            end
+        end
+    end
     Danger.prepare(s,mem,cfg)
-    if door and safeDoor(s,door,mx,my) then return mx,my end
+    if door and not s.bombAlert and safeDoor(s,door,mx,my) then return mx,my end
     local best = evaluate(s,arena,mem,nil,point,mx,my,math.huge)
     local prefix={stop=2}
     for _,dir in ipairs(directions) do
@@ -912,11 +1274,37 @@ function Motion.hold(s,arena,mem,cfg,cost)
     return steer(s,arena,mem,cfg,{x=p.x,y=p.y},0,0)
 end
 
+-- A normal breakable may be red poop. Releasing the stick at the
+-- firing square can coast into its edge. GLBR 7Z2Q also had a moving
+-- spike block round the corner while the pilot was waiting for a shot.
+local function holdClearance(s,a,m,g,cfg,cost)
+    local p=s.p
+    local block={x=g.rockX,y=g.rockY,vx=0,vy=0,r=22,weight=2,hazard="avoid"}
+    local dx,dy=p.x-block.x,p.y-block.y
+    local mx,my=0,0
+    if dx*dx+dy*dy<(p.r+22)^2 then
+        mx,my=unit(dx,dy)
+    elseif dx*p.vx+dy*p.vy<0 and Danger.separation(block,p.x,p.y,
+        p.x+6.7*p.vx,p.y+6.7*p.vy,0,6)<(p.r+24)^2 then
+        mx,my=unit(-p.vx,-p.vy)
+    end
+    if (s.nearPatrol or s.urgent or s.incoming) and #s.hazards>0 then
+        s.hazards[#s.hazards+1]=block
+        return steer(s,a,m,cfg,g,mx,my)
+    end
+    return mx,my
+end
+
 function Motion.follow(s,arena,mem,goal,cfg,cost)
     local p = s.p
+    Forecast.bombs(s)
+    if goal.type=="breakGrid" and not goal.barrel and not goal.ranged and goal.rockX
+        and (p.x-goal.x)^2+(p.y-goal.y)^2<13^2 then
+        return holdClearance(s,arena,mem,goal,cfg,cost)
+    end
     local dx,dy = goal.wx-p.x,goal.wy-p.y
     local distance = sqrt(dx*dx+dy*dy)
-    local evade=goal.type=="escape" and s.incoming
+    local evade=s.bombAlert or goal.type=="escape" and s.incoming
     if not evade and (goal.type=="stageSpikes" or goal.type=="stepOff" or goal.barrel or goal.precise) and distance<68 then
         local x,y=dx-p.vx*6.8,dy-p.vy*6.8
         local scale=max(20,sqrt(x*x+y*y))

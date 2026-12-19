@@ -1,0 +1,7 @@
+﻿attempt,split,version,seed,result,reason,floor,ticks,seconds,last_tick,visits,combat_visits,no_loss_visits,first_tick,first_floor,first_layout,first_source,first_loss_tick,clean_to_four,verified_no_hit,damage_callbacks,hits,losses,payments,unknown,takeovers,replay_windows,last_room,sha256
+1,development,1.1.27,MKYN S1SZ,Game over,,10,34397,1146.567,34339,71,52,43,3178,2,1.859,10.0,3178,False,False,19,19,19,0,0,0,19,5.3383,785ee5877edfefdfd7a0ede805ebad1c957b056d172ea17685d0168f96337e2e
+2,development,1.1.27,GLBR 7Z2Q,Game over,,7,21043,701.433,20985,75,46,42,3623,2,1.918,9.0,3623,False,False,13,13,13,0,0,0,13,5.3401,9a37bd1dbb6f12183e7b7350c2694b1d91d8e7a597dd4f050691defffb7c19fb
+3,development,1.1.27,KDD4 X9EG,timeout,no_progress,5,,,23940,55,25,20,8654,4,1.445,220.0,8654,True,False,6,6,6,0,0,0,6,1.1298,3cdeae4841a1056e16b66ea91512e4ad5edcdac7727ff2dba5ddc235b32f6c28
+4,development,1.1.27,MDCS 4Y7R,timeout,no_progress,8,,,26679,84,45,40,6458,3,1.79,96.0,6458,False,False,8,8,8,0,0,0,8,1.187,b52a88c2b2ecf4aec2c9b2a090db4e385b0473e0e12f8d3b5864661da62c99fb
+5,development,1.1.27,BG11 2911,Win,,10,27427,914.233,27426,83,54,47,2910,2,1.266,222.0,2910,False,False,9,9,9,0,0,0,9,5.3382,d96c07986d6c815e23638dc1d6a73da1bfe13452aaf92856db086cc4893d3a14
+6,development,1.1.27,34T0 V0S0,interrupted,unfinished,5,,,13939,44,26,23,3221,2,1.125,16.2,3221,False,False,4,4,4,0,0,0,4,1.76,28295f3eea3384f1570b6e82f6f1f413a19add9863bac6f3946704f43d1fd9ee

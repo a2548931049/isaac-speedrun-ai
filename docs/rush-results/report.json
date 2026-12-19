@@ -1,0 +1,1431 @@
+[
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "4",
+      "speed": "1",
+      "limit": "1200",
+      "seed": "232771",
+      "fixed": "0",
+      "ai": "1.1.15",
+      "tracks": "0"
+    },
+    "n": 4,
+    "clear": 4,
+    "clean": 1,
+    "dead": 0,
+    "timeout": 0,
+    "hits": 5,
+    "lost": 10,
+    "rate": 25.0,
+    "mean": 16.45,
+    "median": 14.933,
+    "p95": 23.4,
+    "wall_ms": 70378,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "4YSVDZPT",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 232771,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.133,
+        "frames": 484,
+        "ms": 16295,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 484,
+        "losses": [
+          {
+            "frame": 344,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 404,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 2,
+        "run": "021A9ZMW",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 236870,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 23.4,
+        "frames": 702,
+        "ms": 23435,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 702,
+        "losses": []
+      },
+      {
+        "i": 3,
+        "run": "XXQ3X1AK",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 240969,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 13.733,
+        "frames": 412,
+        "ms": 13736,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 412,
+        "losses": [
+          {
+            "frame": 42,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 280,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 4,
+        "run": "88NYB1E1",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 245068,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 12.533,
+        "frames": 376,
+        "ms": 12568,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 376,
+        "losses": [
+          {
+            "frame": 240,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "4",
+      "speed": "1",
+      "limit": "1200",
+      "seed": "232771",
+      "fixed": "0",
+      "ai": "1.1.17",
+      "tracks": "1"
+    },
+    "n": 4,
+    "clear": 4,
+    "clean": 1,
+    "dead": 0,
+    "timeout": 0,
+    "hits": 3,
+    "lost": 6,
+    "rate": 25.0,
+    "mean": 22.633,
+    "median": 22.35,
+    "p95": 25.6,
+    "wall_ms": 94318,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "ZZL61EMQ",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 232771,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 25.6,
+        "frames": 768,
+        "ms": 25644,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 768,
+        "losses": [
+          {
+            "frame": 415,
+            "amount": 2,
+            "source": "96.0",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 2,
+        "run": "LHKT0NHS",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 236870,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 21.2,
+        "frames": 636,
+        "ms": 21200,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 636,
+        "losses": [
+          {
+            "frame": 300,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 3,
+        "run": "FQT0FHQ1",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 240969,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 23.5,
+        "frames": 705,
+        "ms": 23502,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 705,
+        "losses": []
+      },
+      {
+        "i": 4,
+        "run": "Y1T6W4EF",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 245068,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 20.233,
+        "frames": 607,
+        "ms": 20233,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 607,
+        "losses": [
+          {
+            "frame": 333,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "12",
+      "speed": "7",
+      "limit": "1200",
+      "seed": "1229101",
+      "fixed": "0",
+      "ai": "1.1.15",
+      "tracks": "0"
+    },
+    "n": 12,
+    "clear": 12,
+    "clean": 2,
+    "dead": 0,
+    "timeout": 0,
+    "hits": 17,
+    "lost": 34,
+    "rate": 16.67,
+    "mean": 19.967,
+    "median": 20.383,
+    "p95": 30.4,
+    "wall_ms": 44987,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "S0MX27S2",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1229101,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 24.167,
+        "frames": 725,
+        "ms": 3619,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 725,
+        "losses": []
+      },
+      {
+        "i": 2,
+        "run": "9W8CBAQD",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1233200,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 18.867,
+        "frames": 566,
+        "ms": 2675,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 566,
+        "losses": [
+          {
+            "frame": 206,
+            "amount": 2,
+            "source": "96.0"
+          }
+        ]
+      },
+      {
+        "i": 3,
+        "run": "YK2ZGN24",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1237299,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 24.1,
+        "frames": 723,
+        "ms": 3453,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 723,
+        "losses": [
+          {
+            "frame": 376,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 512,
+            "amount": 2,
+            "source": "96.0"
+          }
+        ]
+      },
+      {
+        "i": 4,
+        "run": "T8CGEH6Y",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1241398,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 22.2,
+        "frames": 666,
+        "ms": 3455,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 666,
+        "losses": [
+          {
+            "frame": 265,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 450,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 5,
+        "run": "ESG2T2DZ",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1245497,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 21.9,
+        "frames": 657,
+        "ms": 3127,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 657,
+        "losses": [
+          {
+            "frame": 114,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 646,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 6,
+        "run": "1STRQHGD",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1249596,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 13.7,
+        "frames": 411,
+        "ms": 2027,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 411,
+        "losses": [
+          {
+            "frame": 206,
+            "amount": 2,
+            "source": "96.0"
+          },
+          {
+            "frame": 351,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 7,
+        "run": "82VCBZF7",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1253695,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.333,
+        "frames": 490,
+        "ms": 2529,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 490,
+        "losses": [
+          {
+            "frame": 271,
+            "amount": 2,
+            "source": "96.0"
+          },
+          {
+            "frame": 448,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 8,
+        "run": "461HNMMA",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1257794,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.5,
+        "frames": 495,
+        "ms": 2488,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 495,
+        "losses": [
+          {
+            "frame": 304,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 484,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 9,
+        "run": "C4JSK0FA",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1261893,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 30.4,
+        "frames": 912,
+        "ms": 4338,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 912,
+        "losses": [
+          {
+            "frame": 723,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 10,
+        "run": "1MWTXQXS",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1265992,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 22.433,
+        "frames": 673,
+        "ms": 3292,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 673,
+        "losses": [
+          {
+            "frame": 89,
+            "amount": 2,
+            "source": "96.0"
+          },
+          {
+            "frame": 496,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 11,
+        "run": "RLTPL0KY",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1270091,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.667,
+        "frames": 440,
+        "ms": 2172,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 440,
+        "losses": [
+          {
+            "frame": 367,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 12,
+        "run": "E4T9K12T",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1274190,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.333,
+        "frames": 430,
+        "ms": 2022,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 430,
+        "losses": []
+      }
+    ]
+  },
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "12",
+      "speed": "7",
+      "limit": "1200",
+      "seed": "1229101",
+      "fixed": "0",
+      "ai": "1.1.17",
+      "tracks": "0"
+    },
+    "n": 12,
+    "clear": 12,
+    "clean": 8,
+    "dead": 0,
+    "timeout": 0,
+    "hits": 5,
+    "lost": 10,
+    "rate": 66.67,
+    "mean": 20.572,
+    "median": 20.45,
+    "p95": 35.833,
+    "wall_ms": 52841,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "BHHXZSQW",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1229101,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 25.167,
+        "frames": 755,
+        "ms": 4514,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 755,
+        "losses": [
+          {
+            "frame": 282,
+            "amount": 2,
+            "source": "96.0",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 2,
+        "run": "N4VQZRC8",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1233200,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 20.7,
+        "frames": 621,
+        "ms": 2974,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 621,
+        "losses": []
+      },
+      {
+        "i": 3,
+        "run": "RMGD6KWF",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1237299,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 22.667,
+        "frames": 680,
+        "ms": 4891,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 680,
+        "losses": [
+          {
+            "frame": 439,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 4,
+        "run": "EJZTR6GE",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1241398,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 19.167,
+        "frames": 575,
+        "ms": 3020,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 575,
+        "losses": []
+      },
+      {
+        "i": 5,
+        "run": "NKZQSCZG",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1245497,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 10.667,
+        "frames": 320,
+        "ms": 2720,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 320,
+        "losses": [
+          {
+            "frame": 299,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 6,
+        "run": "8J92XDSD",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1249596,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.867,
+        "frames": 506,
+        "ms": 2692,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 506,
+        "losses": []
+      },
+      {
+        "i": 7,
+        "run": "BFRQE4ZJ",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1253695,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 20.2,
+        "frames": 606,
+        "ms": 3304,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 606,
+        "losses": []
+      },
+      {
+        "i": 8,
+        "run": "TPB96AX2",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1257794,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.8,
+        "frames": 444,
+        "ms": 2401,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 444,
+        "losses": []
+      },
+      {
+        "i": 9,
+        "run": "Z31E2MV6",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1261893,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 22.733,
+        "frames": 682,
+        "ms": 3437,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 682,
+        "losses": []
+      },
+      {
+        "i": 10,
+        "run": "JRFFRDG9",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1265992,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 35.833,
+        "frames": 1075,
+        "ms": 6035,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 1075,
+        "losses": []
+      },
+      {
+        "i": 11,
+        "run": "6LP384H1",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1270091,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 23.167,
+        "frames": 695,
+        "ms": 4220,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 695,
+        "losses": [
+          {
+            "frame": 194,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          },
+          {
+            "frame": 366,
+            "amount": 2,
+            "source": "96.0",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 12,
+        "run": "80B23HEZ",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 1274190,
+        "pos": "80,280",
+        "spawns": "160,360 360,200 480,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.9,
+        "frames": 447,
+        "ms": 2377,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 447,
+        "losses": []
+      }
+    ]
+  },
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "8",
+      "speed": "7",
+      "limit": "1200",
+      "seed": "574099",
+      "fixed": "0",
+      "ai": "1.1.15",
+      "tracks": "0"
+    },
+    "n": 8,
+    "clear": 7,
+    "clean": 1,
+    "dead": 1,
+    "timeout": 0,
+    "hits": 10,
+    "lost": 20,
+    "rate": 12.5,
+    "mean": 17.5,
+    "median": 16.4,
+    "p95": 29.567,
+    "wall_ms": 26998,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "FF1D4DRM",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 574099,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 13.033,
+        "frames": 391,
+        "ms": 2004,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 391,
+        "losses": []
+      },
+      {
+        "i": 2,
+        "run": "SFE19V0Q",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 578198,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.4,
+        "frames": 492,
+        "ms": 2372,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 492,
+        "losses": [
+          {
+            "frame": 480,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 3,
+        "run": "02MTH2X2",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 582297,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.1,
+        "frames": 423,
+        "ms": 2091,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 423,
+        "losses": [
+          {
+            "frame": 342,
+            "amount": 2,
+            "source": "96.0"
+          }
+        ]
+      },
+      {
+        "i": 4,
+        "run": "Z13WTR2E",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 586396,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "dead",
+        "seconds": 16.1,
+        "frames": 483,
+        "ms": 2313,
+        "hits": 3,
+        "lost": 6,
+        "hp": 0,
+        "requests": 3,
+        "decisions": 483,
+        "losses": [
+          {
+            "frame": 110,
+            "amount": 2,
+            "source": "96.0"
+          },
+          {
+            "frame": 291,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 483,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 5,
+        "run": "RMAWLX16",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 590495,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 17.9,
+        "frames": 537,
+        "ms": 2656,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 537,
+        "losses": [
+          {
+            "frame": 81,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 6,
+        "run": "BE9VRQ77",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 594594,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 18.233,
+        "frames": 547,
+        "ms": 2742,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 547,
+        "losses": [
+          {
+            "frame": 246,
+            "amount": 2,
+            "source": "55.2"
+          },
+          {
+            "frame": 423,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 7,
+        "run": "WL29PN67",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 598693,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 13.267,
+        "frames": 398,
+        "ms": 1875,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 398,
+        "losses": [
+          {
+            "frame": 265,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      },
+      {
+        "i": 8,
+        "run": "L3SZSPKW",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 602792,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 29.567,
+        "frames": 887,
+        "ms": 4253,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 887,
+        "losses": [
+          {
+            "frame": 474,
+            "amount": 2,
+            "source": "55.2"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "config": {
+      "v": "2",
+      "stage": "10a",
+      "room": "1.437",
+      "enemies": "55.2.0x3",
+      "count": "3",
+      "rounds": "8",
+      "speed": "7",
+      "limit": "1200",
+      "seed": "574099",
+      "fixed": "0",
+      "ai": "1.1.17",
+      "tracks": "0"
+    },
+    "n": 8,
+    "clear": 8,
+    "clean": 2,
+    "dead": 0,
+    "timeout": 0,
+    "hits": 7,
+    "lost": 14,
+    "rate": 25.0,
+    "mean": 19.875,
+    "median": 21.017,
+    "p95": 24.233,
+    "wall_ms": 35515,
+    "rejected": 0,
+    "rounds": [
+      {
+        "i": 1,
+        "run": "0AN8XDDC",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 574099,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 16.067,
+        "frames": 482,
+        "ms": 2322,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 482,
+        "losses": []
+      },
+      {
+        "i": 2,
+        "run": "TZN17BXT",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 578198,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 14.0,
+        "frames": 420,
+        "ms": 2389,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 420,
+        "losses": [
+          {
+            "frame": 204,
+            "amount": 2,
+            "source": "96.0",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 3,
+        "run": "X9C26A3Z",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 582297,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 23.4,
+        "frames": 702,
+        "ms": 4320,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 702,
+        "losses": [
+          {
+            "frame": 319,
+            "amount": 2,
+            "source": "96.0",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 4,
+        "run": "G6YRQ144",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 586396,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 15.533,
+        "frames": 466,
+        "ms": 2443,
+        "hits": 0,
+        "lost": 0,
+        "hp": 6,
+        "requests": 0,
+        "decisions": 466,
+        "losses": []
+      },
+      {
+        "i": 5,
+        "run": "86K7HR21",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 590495,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 20.6,
+        "frames": 618,
+        "ms": 3936,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 618,
+        "losses": [
+          {
+            "frame": 256,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 6,
+        "run": "H4J9CCHL",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 594594,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 24.233,
+        "frames": 727,
+        "ms": 4439,
+        "hits": 2,
+        "lost": 4,
+        "hp": 2,
+        "requests": 2,
+        "decisions": 727,
+        "losses": [
+          {
+            "frame": 328,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          },
+          {
+            "frame": 435,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 7,
+        "run": "AZPRZ77K",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 598693,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 21.433,
+        "frames": 643,
+        "ms": 4723,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 643,
+        "losses": [
+          {
+            "frame": 268,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      },
+      {
+        "i": 8,
+        "run": "YLCRDBBR",
+        "room": "1.437",
+        "stage": "10.1",
+        "seed": 602792,
+        "pos": "560,280",
+        "spawns": "480,360 280,200 160,360",
+        "count": 3,
+        "result": "clear",
+        "seconds": 23.733,
+        "frames": 712,
+        "ms": 4390,
+        "hits": 1,
+        "lost": 2,
+        "hp": 4,
+        "requests": 1,
+        "decisions": 712,
+        "losses": [
+          {
+            "frame": 548,
+            "amount": 2,
+            "source": "55.2",
+            "flags": 0
+          }
+        ]
+      }
+    ]
+  }
+]

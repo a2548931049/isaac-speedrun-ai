@@ -1,0 +1,220 @@
+{
+  "version": "1.1.22",
+  "seed": "Z4Z8 ZMPP",
+  "result": "Win",
+  "ticks": 25809,
+  "accelerated": true,
+  "stages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10
+  ],
+  "bosses": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10
+  ],
+  "visits": 88,
+  "combat_visits": 50,
+  "damage_callbacks": 0,
+  "losses": 0,
+  "payments": 0,
+  "takeovers": 0,
+  "verified": true,
+  "issues": [],
+  "clock": {
+    "mode": "run",
+    "rate": 7,
+    "seed": "Z4Z8 ZMPP",
+    "outcome": "Win",
+    "game_timer": 25809,
+    "frames": 25809,
+    "ms": 325193,
+    "extra": 21071,
+    "grid": 481,
+    "actual": 2.646,
+    "fingerprint": "11df1ac783eb3e0a"
+  },
+  "input_sha256": "29f4ef5cdd6da432ec46c058de96ab317dc9f3e1f0e25ba43aac21b2404a2d92",
+  "evidence_sha256": "e06560c4b83ae36884909e88ef9e77064bb62d8b94e3ff2b7b0adff38827eecf",
+  "package_sha256": "b308167070d7c54e9eb299f667a150ab0919500f43b95dd52f77ee2926103fec",
+  "rooms": [
+    {
+      "stage": 1,
+      "start": 1,
+      "end": 2784,
+      "visits": 9,
+      "fights": 3,
+      "combat_ticks": 1899,
+      "boss": "5.1046",
+      "boss_start": 2306,
+      "boss_ticks": 370,
+      "damage": "3.50",
+      "speed": "1.00",
+      "delay": "11.0",
+      "items": [
+        444,
+        538
+      ]
+    },
+    {
+      "stage": 2,
+      "start": 2786,
+      "end": 4482,
+      "visits": 5,
+      "fights": 4,
+      "combat_ticks": 1229,
+      "boss": "5.5164",
+      "boss_start": 3721,
+      "boss_ticks": 604,
+      "damage": "3.50",
+      "speed": "1.00",
+      "delay": "11.0",
+      "items": [
+        32
+      ]
+    },
+    {
+      "stage": 3,
+      "start": 4484,
+      "end": 8154,
+      "visits": 9,
+      "fights": 5,
+      "combat_ticks": 2934,
+      "boss": "5.3395",
+      "boss_start": 6388,
+      "boss_ticks": 1532,
+      "damage": "3.50",
+      "speed": "1.00",
+      "delay": "8.7",
+      "items": [
+        353,
+        193
+      ]
+    },
+    {
+      "stage": 4,
+      "start": 8156,
+      "end": 12126,
+      "visits": 14,
+      "fights": 7,
+      "combat_ticks": 2782,
+      "boss": "5.3721",
+      "boss_start": 10604,
+      "boss_ticks": 1247,
+      "damage": "4.08",
+      "speed": "1.00",
+      "delay": "8.7",
+      "items": [
+        57,
+        96,
+        567
+      ]
+    },
+    {
+      "stage": 5,
+      "start": 12128,
+      "end": 17054,
+      "visits": 17,
+      "fights": 9,
+      "combat_ticks": 3727,
+      "boss": "5.2033",
+      "boss_start": 16366,
+      "boss_ticks": 548,
+      "damage": "4.08",
+      "speed": "1.40",
+      "delay": "5.5",
+      "items": [
+        590,
+        581,
+        731
+      ]
+    },
+    {
+      "stage": 6,
+      "start": 17056,
+      "end": 19616,
+      "visits": 6,
+      "fights": 4,
+      "combat_ticks": 2168,
+      "boss": "5.1060",
+      "boss_start": 18197,
+      "boss_ticks": 1313,
+      "damage": "4.08",
+      "speed": "1.40",
+      "delay": "5.5",
+      "items": [
+        328
+      ]
+    },
+    {
+      "stage": 7,
+      "start": 19618,
+      "end": 21952,
+      "visits": 9,
+      "fights": 3,
+      "combat_ticks": 1638,
+      "boss": "5.4040",
+      "boss_start": 21203,
+      "boss_ticks": 506,
+      "damage": "5.60",
+      "speed": "1.40",
+      "delay": "5.5",
+      "items": [
+        207,
+        415
+      ]
+    },
+    {
+      "stage": 8,
+      "start": 21954,
+      "end": 23883,
+      "visits": 11,
+      "fights": 8,
+      "combat_ticks": 1379,
+      "boss": "5.1091",
+      "boss_start": 23487,
+      "boss_ticks": 311,
+      "damage": "26.76",
+      "speed": "1.40",
+      "delay": "6.0",
+      "items": [
+        182
+      ]
+    },
+    {
+      "stage": 10,
+      "start": 23885,
+      "end": 25808,
+      "visits": 8,
+      "fights": 7,
+      "combat_ticks": 1381,
+      "boss": "5.3382",
+      "boss_start": 25284,
+      "boss_ticks": 425,
+      "damage": "26.76",
+      "speed": "1.40",
+      "delay": "6.0",
+      "items": []
+    }
+  ],
+  "build_start": "6,0,0",
+  "uses": {
+    "item": 3
+  },
+  "cutscene": [
+    "16 (Cathedral)."
+  ]
+}

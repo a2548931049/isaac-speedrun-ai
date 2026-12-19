@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双首领围堵 · 60 帧走位对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#193744;font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1120px;margin:auto;padding:32px 24px}
+header{color:#4c646f;letter-spacing:.1em;font-weight:600;font-size:13px}h1{font-size:30px;margin:7px 0 12px;line-height:1.3}p{color:#3f5a65}
+.row,h2,footer,.control{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row,h2{justify-content:space-between}select,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #bacac9;background:#fff;padding:7px 12px;cursor:pointer}button:hover{background:#e0eeed}button:disabled{opacity:.4}#note{margin:6px 0 14px}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:8px 0 14px;color:#43606d;font-size:14px}.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+article{padding:15px 16px;border:1px solid #dae3e0;border-radius:14px;background:white}h2{font-size:19px;margin:0 0 10px}small{font-size:14px;color:#00786b;font-weight:600}.bad{color:#bc402b}.warn{color:#966200}
+svg{width:100%;display:block;border-radius:8px;background:#f4f6f7}footer{display:grid;grid-template-columns:repeat(4,1fr);font-size:13px;color:#4d656e;gap:3px;margin-top:12px}b,output{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;color:#193744}b{display:block}output{min-width:83px;text-align:center}
+.control{gap:8px;margin:18px 0}input{accent-color:#087365;flex:1;min-width:120px}#jump{display:flex;gap:5px}.control button{padding:6px 11px;font-size:14px}.fine{border-top:1px solid #cedbd9;padding-top:14px;font-size:14px}a{color:#006c61}
+@media(max-width:690px){main{padding:18px 10px}h1{font-size:23px}.row{gap:3px}select{width:100%}section{gap:6px}article{padding:8px}h2{font-size:16px;gap:3px;display:grid}small{font-size:12px}footer{grid-template-columns:1fr 1fr;font-size:12px}b{font-size:15px}.control{gap:5px}#jump{width:100%;justify-content:center}.legend{gap:7px;font-size:12px}}
+</style>
+<main>
+<header>ISAAC SPEEDRUN AI　 /　 5.3321　 /　 离线走位</header>
+<div class="row"><h1>双首领围堵时，往哪里转？</h1><select aria-label="选择模拟起点"></select></div>
+<p id="note"></p>
+<div class="legend">
+<span><i style="background:#00877a"></i>玩家</span><span><i style="background:#d35335"></i>追兵</span>
+<span><i style="background:#724ba4"></i>光束来源</span><span><i style="background:#f3a785"></i>地面残留</span>
+<span><i style="background:#f4d677"></i>预警带</span><span><i style="background:#cf277b"></i>模拟光束</span>
+</div>
+<section aria-label="两个版本的轨迹"></section>
+<div class="control">
+<button id="prev" aria-label="前一帧">−1</button>
+<input id="frame" type="range" min="1" max="60" value="36" aria-label="查看第几帧">
+<button id="next" aria-label="后一帧">+1</button><output></output>
+<div id="jump"><button>1</button><button>24</button><button>36</button><button>48</button><button>60</button></div>
+</div>
+<p class="fine">两版使用相同起点，追兵依据各自的玩家位置转向。为方便比较，图中统一把受困方向翻转到右下角。实线为玩家轨迹，虚线为追兵轨迹。三个余量均为截至当前帧的最小值。预警带是位置提示，只有“光束压力”场景会额外判定模拟光束接触。</p>
+<p class="fine">首次接触后仍继续模拟到第 60 帧。未模拟击杀、击退、掉血后的无敌帧或完整清房。进入预警带不代表一定受伤。<a href="README.md">查看测试报告</a></p>
+</main>
+<script>
+const cases=__CASES__;
+const $=q=>document.querySelector(q), menu=$('select'), slider=$('#frame');
+const labels={endurance:'墙角',approach:'较早入场',pulse:'光束压力'};
+let current=cases[0];
+cases.forEach((c,i)=>menu.add(new Option(labels[c.mode]+'  ·  #'+c.seed,i)));
+function dot(x,y,r,color){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fff" stroke-width="1.3"/>'}
+function panel(series,t){
+ const seed=current.seed-1, sx=seed%2?-1:1, sy=Math.floor(seed/2)%2?-1:1;
+ const X=x=>320+sx*(x-320), Y=y=>280+sy*(y-280);
+ const rows=series.path.slice(0,t), last=rows[t-1], [x,y,hx,hy,gx,gy,body,trail,warning,shots,,beam]=last;
+ const start=current.start,red='#ce4d32',green='#008376';
+ let map='<rect x="232" y="140" width="348" height="280" fill="#f1f4f5"/>';
+ map+='<rect x="232" y="'+(Y(gy)-29)+'" width="348" height="58" fill="#fae9ae"/>';
+ if(beam)map+='<rect x="'+X(gx)+'" y="'+(Y(gy)-19)+'" width="'+(580-X(gx))+'" height="38" fill="#e52576" opacity=".67"/>';
+ const pool=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="20" fill="#ef815a" fill-opacity=".29" stroke="#e48c70" stroke-width=".7"/>';
+ map+=pool(X(start[2])-24,Y(start[3]));
+ for(const row of rows)if(row[10])map+=pool(X(row[2]),Y(row[3]));
+ for (const i of [33,36,37,38,39,48,63,71,86,95,96,97,98,101]){
+   const u=40+(i%15)*40,v=120+Math.floor(i/15)*40;
+   map+='<rect x="'+(u-20)+'" y="'+(v-20)+'" width="40" height="40" rx="2" fill="#bdccd1" stroke="#849ba6" stroke-width=".9"/>';
+ }
+ function line(k,c){
+  const points=[start,...rows].map(r=>X(r[k])+','+Y(r[k+1])).join(' ');
+  return '<polyline points="'+points+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linejoin="round" '+(k===2?'stroke-dasharray="5 3"':'')+'/>';
+ }
+ map+='<path d="M232 140 H580 V420 H232" stroke="#516d79" stroke-width="3" fill="none"/>';
+ map+=line(2,red)+line(0,green)+dot(X(gx),Y(gy),13,'#724ba4')+dot(X(hx),Y(hy),13,red)+dot(X(x),Y(y),10,green);
+ const hit=series.contact && series.contact<=t;
+ const status=hit?'第 '+series.contact+' 帧接触':warning<0?'未接触 · 已进预警带':'未接触';
+ const metrics=['身体余量','地面余量','预警余量','出手机会'].map((s,i)=>{
+  const v=[body,trail,warning,shots][i];
+  return '<span>'+s+'<b class="'+(v<0?(i===2?'warn':'bad'):'')+'">'+(i===3?v:v.toFixed(1))+'</b></span>';
+ }).join('');
+ return '<article><h2>'+series.version+'<small class="'+(hit?'bad':'')+'">'+status+'</small></h2><svg viewBox="232 136 352 288" aria-label="'+series.version+' 走位对照">'+map+'</svg><footer>'+metrics+'</footer></article>';
+}
+function show(n){
+ const t=Math.max(1,Math.min(60,Number(n)));
+ slider.value=t;
+ $('output').value=t+' / 60';
+ $('#prev').disabled=t===1;$('#next').disabled=t===60;
+ $('section').innerHTML=current.series.map(s=>panel(s,t)).join('');
+ const hits=current.series.map(s=>s.contact?'第 '+s.contact+' 帧':'60 帧内未接触');
+ $('#note').textContent='完整窗口的首次接触　'+current.series[0].version+'　'+hits[0]+'　 /　'+current.series[1].version+'　'+hits[1]+'。';
+}
+menu.onchange=()=>{current=cases[Number(menu.value)];show(slider.value)};
+slider.oninput=()=>show(slider.value);
+$('#prev').onclick=()=>show(+slider.value-1);$('#next').onclick=()=>show(+slider.value+1);
+document.querySelectorAll('#jump button').forEach(b=>b.onclick=()=>show(b.textContent));
+show(36);
+</script>
+</html>

@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 460" role="img" aria-labelledby="title desc">
+<title id="title">追踪炸弹间距与爆炸中心距</title>
+<desc id="desc">左图按模拟帧展示 3222 与追踪炸弹的间距，右图展示 YAEN 末次受伤前不同起点重算的终点间距。</desc>
+<rect width="1100" height="460" rx="14" fill="#f7f9fc"/>
+<g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="#182d42">
+<text x="34" y="38" font-size="24" text-anchor="start" font-weight="600" fill="#182d42">爆炸前的间距变化</text>
+<line x1="716" y1="31" x2="744" y2="31" stroke="#708196" stroke-width="4"/>
+<text x="752" y="36" font-size="15" text-anchor="start" font-weight="600" fill="#708196">1.1.35</text>
+<line x1="828" y1="31" x2="856" y2="31" stroke="#c65a21" stroke-width="4"/>
+<text x="864" y="36" font-size="15" text-anchor="start" font-weight="600" fill="#c65a21">1.1.37</text>
+<line x1="940" y1="31" x2="968" y2="31" stroke="#007465" stroke-width="4"/>
+<text x="976" y="36" font-size="15" text-anchor="start" font-weight="600" fill="#007465">1.1.39</text>
+<text x="35" y="86" font-size="20" text-anchor="start" font-weight="600" fill="#182d42">#3222  ·  转向与擦身</text>
+<text x="35" y="112" font-size="15" text-anchor="start" font-weight="400" fill="#506277">每帧移动后，玩家与追踪炸弹的中心距</text>
+<line x1="75" y1="372.0" x2="503" y2="372.0" stroke="#dae1e9" stroke-width="1"/>
+<text x="65" y="377.0" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">0</text>
+<line x1="75" y1="315.6" x2="503" y2="315.6" stroke="#dae1e9" stroke-width="1"/>
+<text x="65" y="320.6" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">30</text>
+<line x1="75" y1="259.2" x2="503" y2="259.2" stroke="#dae1e9" stroke-width="1"/>
+<text x="65" y="264.2" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">60</text>
+<line x1="75" y1="202.8" x2="503" y2="202.8" stroke="#dae1e9" stroke-width="1"/>
+<text x="65" y="207.8" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">90</text>
+<line x1="75" y1="146.4" x2="503" y2="146.4" stroke="#dae1e9" stroke-width="1"/>
+<text x="65" y="151.4" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">120</text>
+<text x="75.0" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">1</text>
+<text x="113.91" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">3</text>
+<text x="152.82" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">5</text>
+<text x="211.18" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">8</text>
+<text x="269.55" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">11</text>
+<text x="327.91" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">14</text>
+<text x="386.27" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">17</text>
+<text x="444.64" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">20</text>
+<text x="503.0" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">23</text>
+<polyline points="75.0,273.3 94.45,277.58 113.91,298.75 133.36,308.59 152.82,307.62 172.27,299.77 191.73,288.81 211.18,277.08 230.64,265.91 250.09,257.34 269.55,251.78 289.0,248.48 308.45,244.76 327.91,240.91 347.36,240.45 366.82,238.74 386.27,235.81 405.73,231.78 425.18,226.82 444.64,221.1 464.09,214.82 483.55,208.11 503.0,202.09" stroke="#708196" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="75.0" cy="273.3" r="2.6" fill="#708196"><title>1.1.35 · 1 帧 · 52.50</title></circle>
+<circle cx="94.45" cy="277.58" r="2.6" fill="#708196"><title>1.1.35 · 2 帧 · 50.22</title></circle>
+<circle cx="113.91" cy="298.75" r="2.6" fill="#708196"><title>1.1.35 · 3 帧 · 38.96</title></circle>
+<circle cx="133.36" cy="308.59" r="2.6" fill="#708196"><title>1.1.35 · 4 帧 · 33.73</title></circle>
+<circle cx="152.82" cy="307.62" r="2.6" fill="#708196"><title>1.1.35 · 5 帧 · 34.24</title></circle>
+<circle cx="172.27" cy="299.77" r="2.6" fill="#708196"><title>1.1.35 · 6 帧 · 38.42</title></circle>
+<circle cx="191.73" cy="288.81" r="2.6" fill="#708196"><title>1.1.35 · 7 帧 · 44.25</title></circle>
+<circle cx="211.18" cy="277.08" r="2.6" fill="#708196"><title>1.1.35 · 8 帧 · 50.49</title></circle>
+<circle cx="230.64" cy="265.91" r="2.6" fill="#708196"><title>1.1.35 · 9 帧 · 56.43</title></circle>
+<circle cx="250.09" cy="257.34" r="2.6" fill="#708196"><title>1.1.35 · 10 帧 · 60.99</title></circle>
+<circle cx="269.55" cy="251.78" r="2.6" fill="#708196"><title>1.1.35 · 11 帧 · 63.95</title></circle>
+<circle cx="289.0" cy="248.48" r="2.6" fill="#708196"><title>1.1.35 · 12 帧 · 65.70</title></circle>
+<circle cx="308.45" cy="244.76" r="2.6" fill="#708196"><title>1.1.35 · 13 帧 · 67.68</title></circle>
+<circle cx="327.91" cy="240.91" r="2.6" fill="#708196"><title>1.1.35 · 14 帧 · 69.73</title></circle>
+<circle cx="347.36" cy="240.45" r="2.6" fill="#708196"><title>1.1.35 · 15 帧 · 69.97</title></circle>
+<circle cx="366.82" cy="238.74" r="2.6" fill="#708196"><title>1.1.35 · 16 帧 · 70.88</title></circle>
+<circle cx="386.27" cy="235.81" r="2.6" fill="#708196"><title>1.1.35 · 17 帧 · 72.44</title></circle>
+<circle cx="405.73" cy="231.78" r="2.6" fill="#708196"><title>1.1.35 · 18 帧 · 74.58</title></circle>
+<circle cx="425.18" cy="226.82" r="2.6" fill="#708196"><title>1.1.35 · 19 帧 · 77.23</title></circle>
+<circle cx="444.64" cy="221.1" r="2.6" fill="#708196"><title>1.1.35 · 20 帧 · 80.26</title></circle>
+<circle cx="464.09" cy="214.82" r="2.6" fill="#708196"><title>1.1.35 · 21 帧 · 83.61</title></circle>
+<circle cx="483.55" cy="208.11" r="2.6" fill="#708196"><title>1.1.35 · 22 帧 · 87.17</title></circle>
+<circle cx="503.0" cy="202.09" r="4.5" fill="#708196"><title>1.1.35 · 23 帧 · 90.38</title></circle>
+<text x="512.0" y="207.09" font-size="14" text-anchor="start" font-weight="600" fill="#708196">90.4</text>
+<polyline points="75.0,273.3 94.45,277.58 113.91,298.75 133.36,308.49 152.82,307.72 172.27,300.72 191.73,291.18 211.18,281.21 230.64,272.57 250.09,267.59 269.55,265.48 289.0,264.54 308.45,263.61 327.91,262.52 347.36,262.01 366.82,261.08 386.27,259.14 405.73,255.98 425.18,251.61 444.64,246.2 464.09,239.98 483.55,233.15 503.0,225.92" stroke="#c65a21" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="75.0" cy="273.3" r="2.6" fill="#c65a21"><title>1.1.37 · 1 帧 · 52.50</title></circle>
+<circle cx="94.45" cy="277.58" r="2.6" fill="#c65a21"><title>1.1.37 · 2 帧 · 50.22</title></circle>
+<circle cx="113.91" cy="298.75" r="2.6" fill="#c65a21"><title>1.1.37 · 3 帧 · 38.96</title></circle>
+<circle cx="133.36" cy="308.49" r="2.6" fill="#c65a21"><title>1.1.37 · 4 帧 · 33.78</title></circle>
+<circle cx="152.82" cy="307.72" r="2.6" fill="#c65a21"><title>1.1.37 · 5 帧 · 34.19</title></circle>
+<circle cx="172.27" cy="300.72" r="2.6" fill="#c65a21"><title>1.1.37 · 6 帧 · 37.92</title></circle>
+<circle cx="191.73" cy="291.18" r="2.6" fill="#c65a21"><title>1.1.37 · 7 帧 · 42.99</title></circle>
+<circle cx="211.18" cy="281.21" r="2.6" fill="#c65a21"><title>1.1.37 · 8 帧 · 48.29</title></circle>
+<circle cx="230.64" cy="272.57" r="2.6" fill="#c65a21"><title>1.1.37 · 9 帧 · 52.89</title></circle>
+<circle cx="250.09" cy="267.59" r="2.6" fill="#c65a21"><title>1.1.37 · 10 帧 · 55.54</title></circle>
+<circle cx="269.55" cy="265.48" r="2.6" fill="#c65a21"><title>1.1.37 · 11 帧 · 56.66</title></circle>
+<circle cx="289.0" cy="264.54" r="2.6" fill="#c65a21"><title>1.1.37 · 12 帧 · 57.16</title></circle>
+<circle cx="308.45" cy="263.61" r="2.6" fill="#c65a21"><title>1.1.37 · 13 帧 · 57.66</title></circle>
+<circle cx="327.91" cy="262.52" r="2.6" fill="#c65a21"><title>1.1.37 · 14 帧 · 58.23</title></circle>
+<circle cx="347.36" cy="262.01" r="2.6" fill="#c65a21"><title>1.1.37 · 15 帧 · 58.50</title></circle>
+<circle cx="366.82" cy="261.08" r="2.6" fill="#c65a21"><title>1.1.37 · 16 帧 · 59.00</title></circle>
+<circle cx="386.27" cy="259.14" r="2.6" fill="#c65a21"><title>1.1.37 · 17 帧 · 60.03</title></circle>
+<circle cx="405.73" cy="255.98" r="2.6" fill="#c65a21"><title>1.1.37 · 18 帧 · 61.71</title></circle>
+<circle cx="425.18" cy="251.61" r="2.6" fill="#c65a21"><title>1.1.37 · 19 帧 · 64.04</title></circle>
+<circle cx="444.64" cy="246.2" r="2.6" fill="#c65a21"><title>1.1.37 · 20 帧 · 66.91</title></circle>
+<circle cx="464.09" cy="239.98" r="2.6" fill="#c65a21"><title>1.1.37 · 21 帧 · 70.23</title></circle>
+<circle cx="483.55" cy="233.15" r="2.6" fill="#c65a21"><title>1.1.37 · 22 帧 · 73.86</title></circle>
+<circle cx="503.0" cy="225.92" r="4.5" fill="#c65a21"><title>1.1.37 · 23 帧 · 77.70</title></circle>
+<text x="512.0" y="230.92" font-size="14" text-anchor="start" font-weight="600" fill="#c65a21">77.7</text>
+<polyline points="75.0,273.3 94.45,277.58 113.91,300.27 133.36,316.49 152.82,321.35 172.27,314.46 191.73,301.33 211.18,286.51 230.64,272.02 250.09,258.26 269.55,245.3 289.0,233.37 308.45,222.5 327.91,212.51 347.36,202.98 366.82,193.84 386.27,185.03 405.73,180.07 425.18,175.78 444.64,172.0 464.09,167.66 483.55,164.38 503.0,162.9" stroke="#007465" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="75.0" cy="273.3" r="2.6" fill="#007465"><title>1.1.39 · 1 帧 · 52.50</title></circle>
+<circle cx="94.45" cy="277.58" r="2.6" fill="#007465"><title>1.1.39 · 2 帧 · 50.22</title></circle>
+<circle cx="113.91" cy="300.27" r="2.6" fill="#007465"><title>1.1.39 · 3 帧 · 38.16</title></circle>
+<circle cx="133.36" cy="316.49" r="2.6" fill="#007465"><title>1.1.39 · 4 帧 · 29.53</title></circle>
+<circle cx="152.82" cy="321.35" r="2.6" fill="#007465"><title>1.1.39 · 5 帧 · 26.94</title></circle>
+<circle cx="172.27" cy="314.46" r="2.6" fill="#007465"><title>1.1.39 · 6 帧 · 30.60</title></circle>
+<circle cx="191.73" cy="301.33" r="2.6" fill="#007465"><title>1.1.39 · 7 帧 · 37.59</title></circle>
+<circle cx="211.18" cy="286.51" r="2.6" fill="#007465"><title>1.1.39 · 8 帧 · 45.47</title></circle>
+<circle cx="230.64" cy="272.02" r="2.6" fill="#007465"><title>1.1.39 · 9 帧 · 53.18</title></circle>
+<circle cx="250.09" cy="258.26" r="2.6" fill="#007465"><title>1.1.39 · 10 帧 · 60.50</title></circle>
+<circle cx="269.55" cy="245.3" r="2.6" fill="#007465"><title>1.1.39 · 11 帧 · 67.39</title></circle>
+<circle cx="289.0" cy="233.37" r="2.6" fill="#007465"><title>1.1.39 · 12 帧 · 73.74</title></circle>
+<circle cx="308.45" cy="222.5" r="2.6" fill="#007465"><title>1.1.39 · 13 帧 · 79.52</title></circle>
+<circle cx="327.91" cy="212.51" r="2.6" fill="#007465"><title>1.1.39 · 14 帧 · 84.84</title></circle>
+<circle cx="347.36" cy="202.98" r="2.6" fill="#007465"><title>1.1.39 · 15 帧 · 89.90</title></circle>
+<circle cx="366.82" cy="193.84" r="2.6" fill="#007465"><title>1.1.39 · 16 帧 · 94.77</title></circle>
+<circle cx="386.27" cy="185.03" r="2.6" fill="#007465"><title>1.1.39 · 17 帧 · 99.45</title></circle>
+<circle cx="405.73" cy="180.07" r="2.6" fill="#007465"><title>1.1.39 · 18 帧 · 102.09</title></circle>
+<circle cx="425.18" cy="175.78" r="2.6" fill="#007465"><title>1.1.39 · 19 帧 · 104.37</title></circle>
+<circle cx="444.64" cy="172.0" r="2.6" fill="#007465"><title>1.1.39 · 20 帧 · 106.38</title></circle>
+<circle cx="464.09" cy="167.66" r="2.6" fill="#007465"><title>1.1.39 · 21 帧 · 108.69</title></circle>
+<circle cx="483.55" cy="164.38" r="2.6" fill="#007465"><title>1.1.39 · 22 帧 · 110.43</title></circle>
+<circle cx="503.0" cy="162.9" r="4.5" fill="#007465"><title>1.1.39 · 23 帧 · 111.22</title></circle>
+<text x="512.0" y="167.9" font-size="14" text-anchor="start" font-weight="600" fill="#007465">111.2</text>
+<text x="289" y="431" font-size="15" text-anchor="middle" font-weight="400" fill="#354b62">模拟帧（第 23 帧追踪炸弹爆炸）</text>
+<text x="575" y="86" font-size="20" text-anchor="start" font-weight="600" fill="#182d42">YAEN  ·  55.1 冲刺</text>
+<text x="575" y="112" font-size="15" text-anchor="start" font-weight="400" fill="#506277">各起点重算至受伤时刻，与实录爆炸中心的距离</text>
+<line x1="615" y1="372.0" x2="1043" y2="372.0" stroke="#dae1e9" stroke-width="1"/>
+<text x="605" y="377.0" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">0</text>
+<line x1="615" y1="315.6" x2="1043" y2="315.6" stroke="#dae1e9" stroke-width="1"/>
+<text x="605" y="320.6" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">30</text>
+<line x1="615" y1="259.2" x2="1043" y2="259.2" stroke="#dae1e9" stroke-width="1"/>
+<text x="605" y="264.2" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">60</text>
+<line x1="615" y1="202.8" x2="1043" y2="202.8" stroke="#dae1e9" stroke-width="1"/>
+<text x="605" y="207.8" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">90</text>
+<line x1="615" y1="146.4" x2="1043" y2="146.4" stroke="#dae1e9" stroke-width="1"/>
+<text x="605" y="151.4" font-size="13" text-anchor="end" font-weight="400" fill="#576b80">120</text>
+<text x="615.0" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">8</text>
+<text x="686.33" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">10</text>
+<text x="757.67" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">12</text>
+<text x="829.0" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">14</text>
+<text x="900.33" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">16</text>
+<text x="971.67" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">18</text>
+<text x="1043.0" y="395" font-size="13" text-anchor="middle" font-weight="400" fill="#576b80">20</text>
+<line x1="864.67" y1="146.4" x2="864.67" y2="372.0" stroke="#bccad8" stroke-width="2"/>
+<text x="615" y="138" font-size="14" text-anchor="start" font-weight="400" fill="#506277">提前 15 帧开始</text>
+<polyline points="615.0,249.08 650.67,250.05 686.33,247.87 722.0,245.83 757.67,252.4 793.33,248.56 829.0,250.82 864.67,250.51 900.33,249.43 936.0,243.51 971.67,243.44 1007.33,243.51 1043.0,239.47" stroke="#708196" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="615.0" cy="249.08" r="2.6" fill="#708196"><title>1.1.35 · 8 帧 · 65.38</title></circle>
+<circle cx="650.67" cy="250.05" r="2.6" fill="#708196"><title>1.1.35 · 9 帧 · 64.87</title></circle>
+<circle cx="686.33" cy="247.87" r="2.6" fill="#708196"><title>1.1.35 · 10 帧 · 66.02</title></circle>
+<circle cx="722.0" cy="245.83" r="2.6" fill="#708196"><title>1.1.35 · 11 帧 · 67.11</title></circle>
+<circle cx="757.67" cy="252.4" r="2.6" fill="#708196"><title>1.1.35 · 12 帧 · 63.62</title></circle>
+<circle cx="793.33" cy="248.56" r="2.6" fill="#708196"><title>1.1.35 · 13 帧 · 65.66</title></circle>
+<circle cx="829.0" cy="250.82" r="2.6" fill="#708196"><title>1.1.35 · 14 帧 · 64.45</title></circle>
+<circle cx="864.67" cy="250.51" r="4.5" fill="#708196"><title>1.1.35 · 15 帧 · 64.62</title></circle>
+<text x="760" y="138" font-size="15" text-anchor="start" font-weight="600" fill="#708196">64.6</text>
+<circle cx="900.33" cy="249.43" r="2.6" fill="#708196"><title>1.1.35 · 16 帧 · 65.20</title></circle>
+<circle cx="936.0" cy="243.51" r="2.6" fill="#708196"><title>1.1.35 · 17 帧 · 68.34</title></circle>
+<circle cx="971.67" cy="243.44" r="2.6" fill="#708196"><title>1.1.35 · 18 帧 · 68.38</title></circle>
+<circle cx="1007.33" cy="243.51" r="2.6" fill="#708196"><title>1.1.35 · 19 帧 · 68.35</title></circle>
+<circle cx="1043.0" cy="239.47" r="2.6" fill="#708196"><title>1.1.35 · 20 帧 · 70.49</title></circle>
+<polyline points="615.0,229.29 650.67,223.13 686.33,225.43 722.0,234.34 757.67,234.17 793.33,197.48 829.0,195.85 864.67,280.38 900.33,193.6 936.0,271.76 971.67,169.52 1007.33,192.2 1043.0,160.14" stroke="#c65a21" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="615.0" cy="229.29" r="2.6" fill="#c65a21"><title>1.1.37 · 8 帧 · 75.91</title></circle>
+<circle cx="650.67" cy="223.13" r="2.6" fill="#c65a21"><title>1.1.37 · 9 帧 · 79.19</title></circle>
+<circle cx="686.33" cy="225.43" r="2.6" fill="#c65a21"><title>1.1.37 · 10 帧 · 77.96</title></circle>
+<circle cx="722.0" cy="234.34" r="2.6" fill="#c65a21"><title>1.1.37 · 11 帧 · 73.22</title></circle>
+<circle cx="757.67" cy="234.17" r="2.6" fill="#c65a21"><title>1.1.37 · 12 帧 · 73.31</title></circle>
+<circle cx="793.33" cy="197.48" r="2.6" fill="#c65a21"><title>1.1.37 · 13 帧 · 92.83</title></circle>
+<circle cx="829.0" cy="195.85" r="2.6" fill="#c65a21"><title>1.1.37 · 14 帧 · 93.70</title></circle>
+<circle cx="864.67" cy="280.38" r="4.5" fill="#c65a21"><title>1.1.37 · 15 帧 · 48.73</title></circle>
+<text x="860" y="138" font-size="15" text-anchor="start" font-weight="600" fill="#c65a21">48.7</text>
+<circle cx="900.33" cy="193.6" r="2.6" fill="#c65a21"><title>1.1.37 · 16 帧 · 94.89</title></circle>
+<circle cx="936.0" cy="271.76" r="2.6" fill="#c65a21"><title>1.1.37 · 17 帧 · 53.32</title></circle>
+<circle cx="971.67" cy="169.52" r="2.6" fill="#c65a21"><title>1.1.37 · 18 帧 · 107.70</title></circle>
+<circle cx="1007.33" cy="192.2" r="2.6" fill="#c65a21"><title>1.1.37 · 19 帧 · 95.64</title></circle>
+<circle cx="1043.0" cy="160.14" r="2.6" fill="#c65a21"><title>1.1.37 · 20 帧 · 112.69</title></circle>
+<polyline points="615.0,229.51 650.67,227.39 686.33,226.22 722.0,226.38 757.67,207.85 793.33,193.13 829.0,193.66 864.67,195.78 900.33,168.75 936.0,156.28 971.67,182.65 1007.33,191.65 1043.0,192.61" stroke="#007465" stroke-width="3" fill="none" stroke-linejoin="round"/>
+<circle cx="615.0" cy="229.51" r="2.6" fill="#007465"><title>1.1.39 · 8 帧 · 75.79</title></circle>
+<circle cx="650.67" cy="227.39" r="2.6" fill="#007465"><title>1.1.39 · 9 帧 · 76.92</title></circle>
+<circle cx="686.33" cy="226.22" r="2.6" fill="#007465"><title>1.1.39 · 10 帧 · 77.54</title></circle>
+<circle cx="722.0" cy="226.38" r="2.6" fill="#007465"><title>1.1.39 · 11 帧 · 77.46</title></circle>
+<circle cx="757.67" cy="207.85" r="2.6" fill="#007465"><title>1.1.39 · 12 帧 · 87.31</title></circle>
+<circle cx="793.33" cy="193.13" r="2.6" fill="#007465"><title>1.1.39 · 13 帧 · 95.14</title></circle>
+<circle cx="829.0" cy="193.66" r="2.6" fill="#007465"><title>1.1.39 · 14 帧 · 94.86</title></circle>
+<circle cx="864.67" cy="195.78" r="4.5" fill="#007465"><title>1.1.39 · 15 帧 · 93.73</title></circle>
+<text x="960" y="138" font-size="15" text-anchor="start" font-weight="600" fill="#007465">93.7</text>
+<circle cx="900.33" cy="168.75" r="2.6" fill="#007465"><title>1.1.39 · 16 帧 · 108.11</title></circle>
+<circle cx="936.0" cy="156.28" r="2.6" fill="#007465"><title>1.1.39 · 17 帧 · 114.74</title></circle>
+<circle cx="971.67" cy="182.65" r="2.6" fill="#007465"><title>1.1.39 · 18 帧 · 100.72</title></circle>
+<circle cx="1007.33" cy="191.65" r="2.6" fill="#007465"><title>1.1.39 · 19 帧 · 95.93</title></circle>
+<circle cx="1043.0" cy="192.61" r="2.6" fill="#007465"><title>1.1.39 · 20 帧 · 95.42</title></circle>
+<text x="829" y="431" font-size="15" text-anchor="middle" font-weight="400" fill="#354b62">从爆炸前多少帧开始重算</text>
+</g></svg>

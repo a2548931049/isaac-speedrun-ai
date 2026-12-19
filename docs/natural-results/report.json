@@ -1,0 +1,955 @@
+{
+  "records": [
+    {
+      "seed": "2BZB RRR9",
+      "version": "1.1.15",
+      "result": "timeout",
+      "excluded": null,
+      "last_tick": 16193,
+      "ticks": null,
+      "floor": "4",
+      "active": 15932,
+      "combat": 4579,
+      "combat_visits": 17,
+      "no_loss_visits": 16,
+      "late_visits": 0,
+      "late_no_loss_visits": 0,
+      "hits": 2,
+      "sources": {
+        "96.0": 1,
+        "0.0": 1
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 2,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 2,
+      "half_hearts": 2,
+      "bones": 1,
+      "takeovers": 0,
+      "dry_rooms": 2,
+      "peak_dry": 1014,
+      "peak_exposed": 96,
+      "review": [],
+      "battles": [
+        {
+          "floor": 4,
+          "layout": "1.89",
+          "start": 6161,
+          "seconds": 33.9
+        },
+        {
+          "floor": 1,
+          "layout": "5.2051",
+          "start": 1315,
+          "seconds": 25.533
+        },
+        {
+          "floor": 1,
+          "layout": "1.1125",
+          "start": 826,
+          "seconds": 9.567
+        }
+      ],
+      "rate": 7,
+      "frames": 16193,
+      "actual": 3.666,
+      "grid_stops": 371,
+      "seconds": null,
+      "wall_seconds": 147.232,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 1,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 9,
+          "combat": 1415,
+          "active": 2107
+        },
+        {
+          "floor": 2,
+          "visits": 9,
+          "combat": 717,
+          "active": 1552
+        },
+        {
+          "floor": 3,
+          "visits": 9,
+          "combat": 940,
+          "active": 1694
+        },
+        {
+          "floor": 4,
+          "visits": 8,
+          "combat": 1507,
+          "active": 10579
+        }
+      ],
+      "last_room": "1.703"
+    },
+    {
+      "seed": "DV17 YXX7",
+      "version": "1.1.15",
+      "result": "Game over",
+      "excluded": null,
+      "last_tick": 24148,
+      "ticks": 24206,
+      "floor": "7",
+      "active": 23581,
+      "combat": 17957,
+      "combat_visits": 38,
+      "no_loss_visits": 36,
+      "late_visits": 2,
+      "late_no_loss_visits": 2,
+      "hits": 9,
+      "sources": {
+        "81.0": 1,
+        "23.2": 1,
+        "0.9": 7
+      },
+      "payments": 0,
+      "unknown": 2,
+      "hit_half_hearts": 13,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 11,
+      "half_hearts": 19,
+      "bones": 1,
+      "takeovers": 0,
+      "dry_rooms": 6,
+      "peak_dry": 263,
+      "peak_exposed": 263,
+      "review": [],
+      "battles": [
+        {
+          "floor": 6,
+          "layout": "5.1064",
+          "start": 18584,
+          "seconds": 104.867
+        },
+        {
+          "floor": 5,
+          "layout": "5.5060",
+          "start": 14531,
+          "seconds": 51.5
+        },
+        {
+          "floor": 4,
+          "layout": "5.1033",
+          "start": 10421,
+          "seconds": 38.1
+        }
+      ],
+      "rate": 7,
+      "frames": 24205,
+      "actual": 3.302,
+      "grid_stops": 836,
+      "seconds": 806.867,
+      "wall_seconds": 244.344,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 9,
+          "combat": 1970,
+          "active": 2518
+        },
+        {
+          "floor": 2,
+          "visits": 10,
+          "combat": 1976,
+          "active": 2980
+        },
+        {
+          "floor": 3,
+          "visits": 7,
+          "combat": 1780,
+          "active": 2272
+        },
+        {
+          "floor": 4,
+          "visits": 15,
+          "combat": 2891,
+          "active": 3671
+        },
+        {
+          "floor": 5,
+          "visits": 15,
+          "combat": 3258,
+          "active": 4280
+        },
+        {
+          "floor": 6,
+          "visits": 10,
+          "combat": 5103,
+          "active": 5764
+        },
+        {
+          "floor": 7,
+          "visits": 4,
+          "combat": 979,
+          "active": 2096
+        }
+      ],
+      "last_room": "1.826"
+    },
+    {
+      "seed": "YNMS CGRG",
+      "version": "1.1.15",
+      "result": "Win",
+      "excluded": null,
+      "last_tick": 33061,
+      "ticks": 33062,
+      "floor": "10",
+      "active": 32310,
+      "combat": 25480,
+      "combat_visits": 55,
+      "no_loss_visits": 47,
+      "late_visits": 19,
+      "late_no_loss_visits": 17,
+      "hits": 11,
+      "sources": {
+        "4.4": 2,
+        "41.1": 1,
+        "41.0": 2,
+        "93.0": 1,
+        "81.1": 2,
+        "835.10": 1,
+        "78.1": 2
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 16,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 11,
+      "half_hearts": 16,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 12,
+      "peak_dry": 231,
+      "peak_exposed": 231,
+      "review": [],
+      "battles": [
+        {
+          "floor": 10,
+          "layout": "5.3381",
+          "start": 30500,
+          "seconds": 81.6
+        },
+        {
+          "floor": 6,
+          "layout": "5.1061",
+          "start": 17926,
+          "seconds": 74.267
+        },
+        {
+          "floor": 6,
+          "layout": "1.742",
+          "start": 13609,
+          "seconds": 46.9
+        }
+      ],
+      "rate": 7,
+      "frames": 33062,
+      "actual": 3.068,
+      "grid_stops": 1220,
+      "seconds": 1102.067,
+      "wall_seconds": 359.182,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 8,
+          "combat": 1797,
+          "active": 2447
+        },
+        {
+          "floor": 2,
+          "visits": 11,
+          "combat": 1310,
+          "active": 1927
+        },
+        {
+          "floor": 3,
+          "visits": 13,
+          "combat": 1504,
+          "active": 2422
+        },
+        {
+          "floor": 4,
+          "visits": 9,
+          "combat": 1906,
+          "active": 2406
+        },
+        {
+          "floor": 5,
+          "visits": 12,
+          "combat": 2744,
+          "active": 3782
+        },
+        {
+          "floor": 6,
+          "visits": 13,
+          "combat": 6132,
+          "active": 7452
+        },
+        {
+          "floor": 7,
+          "visits": 9,
+          "combat": 2778,
+          "active": 3365
+        },
+        {
+          "floor": 8,
+          "visits": 11,
+          "combat": 3869,
+          "active": 4650
+        },
+        {
+          "floor": 10,
+          "visits": 6,
+          "combat": 3440,
+          "active": 3859
+        }
+      ],
+      "last_room": "5.3381"
+    },
+    {
+      "seed": "2L8X WB77",
+      "version": "1.1.15",
+      "result": "Game over",
+      "excluded": null,
+      "last_tick": 30533,
+      "ticks": 30591,
+      "floor": "8",
+      "active": 29769,
+      "combat": 24291,
+      "combat_visits": 49,
+      "no_loss_visits": 42,
+      "late_visits": 13,
+      "late_no_loss_visits": 8,
+      "hits": 10,
+      "sources": {
+        "1000.22": 1,
+        "2.19": 3,
+        "93.0": 1,
+        "884.0": 1,
+        "58.0": 4
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 17,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 10,
+      "half_hearts": 17,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 11,
+      "peak_dry": 286,
+      "peak_exposed": 286,
+      "review": [],
+      "battles": [
+        {
+          "floor": 6,
+          "layout": "5.1063",
+          "start": 21868,
+          "seconds": 105.233
+        },
+        {
+          "floor": 3,
+          "layout": "5.4021",
+          "start": 10007,
+          "seconds": 69.167
+        },
+        {
+          "floor": 4,
+          "layout": "5.1032",
+          "start": 13686,
+          "seconds": 54.633
+        }
+      ],
+      "rate": 7,
+      "frames": 30590,
+      "actual": 3.154,
+      "grid_stops": 1184,
+      "seconds": 1019.7,
+      "wall_seconds": 323.272,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 9,
+          "combat": 1847,
+          "active": 2462
+        },
+        {
+          "floor": 2,
+          "visits": 4,
+          "combat": 1477,
+          "active": 1849
+        },
+        {
+          "floor": 3,
+          "visits": 19,
+          "combat": 6392,
+          "active": 7626
+        },
+        {
+          "floor": 4,
+          "visits": 9,
+          "combat": 2672,
+          "active": 3312
+        },
+        {
+          "floor": 5,
+          "visits": 10,
+          "combat": 3100,
+          "active": 3604
+        },
+        {
+          "floor": 6,
+          "visits": 14,
+          "combat": 4760,
+          "active": 5811
+        },
+        {
+          "floor": 7,
+          "visits": 8,
+          "combat": 2075,
+          "active": 2698
+        },
+        {
+          "floor": 8,
+          "visits": 8,
+          "combat": 1968,
+          "active": 2407
+        }
+      ],
+      "last_room": "5.1092"
+    },
+    {
+      "seed": "P8XL 8WKW",
+      "version": "1.1.17",
+      "result": "Win",
+      "excluded": null,
+      "last_tick": 30473,
+      "ticks": 30474,
+      "floor": "10",
+      "active": 29593,
+      "combat": 23120,
+      "combat_visits": 50,
+      "no_loss_visits": 43,
+      "late_visits": 20,
+      "late_no_loss_visits": 19,
+      "hits": 10,
+      "sources": {
+        "261.0": 1,
+        "287.0": 1,
+        "87.0": 1,
+        "304.0": 1,
+        "67.1": 1,
+        "43.1": 4,
+        "101.1": 1
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 11,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 10,
+      "half_hearts": 11,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 9,
+      "peak_dry": 180,
+      "peak_exposed": 180,
+      "review": [],
+      "battles": [
+        {
+          "floor": 10,
+          "layout": "5.3383",
+          "start": 27481,
+          "seconds": 95.967
+        },
+        {
+          "floor": 5,
+          "layout": "5.1113",
+          "start": 12148,
+          "seconds": 61.1
+        },
+        {
+          "floor": 6,
+          "layout": "5.1062",
+          "start": 16204,
+          "seconds": 58.833
+        }
+      ],
+      "rate": 7,
+      "frames": 30474,
+      "actual": 2.588,
+      "grid_stops": 3488,
+      "seconds": 1015.8,
+      "wall_seconds": 392.47,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 7,
+          "combat": 1555,
+          "active": 2086
+        },
+        {
+          "floor": 2,
+          "visits": 11,
+          "combat": 1906,
+          "active": 2784
+        },
+        {
+          "floor": 3,
+          "visits": 14,
+          "combat": 1590,
+          "active": 2460
+        },
+        {
+          "floor": 4,
+          "visits": 10,
+          "combat": 1331,
+          "active": 2009
+        },
+        {
+          "floor": 5,
+          "visits": 8,
+          "combat": 3604,
+          "active": 4163
+        },
+        {
+          "floor": 6,
+          "visits": 10,
+          "combat": 3071,
+          "active": 3920
+        },
+        {
+          "floor": 7,
+          "visits": 9,
+          "combat": 1707,
+          "active": 2272
+        },
+        {
+          "floor": 8,
+          "visits": 7,
+          "combat": 2046,
+          "active": 2694
+        },
+        {
+          "floor": 10,
+          "visits": 12,
+          "combat": 6310,
+          "active": 7205
+        }
+      ],
+      "last_room": "5.3383"
+    },
+    {
+      "seed": "7S1P JQEF",
+      "version": "1.1.17",
+      "result": "Win",
+      "excluded": null,
+      "last_tick": 41042,
+      "ticks": 41043,
+      "floor": "10",
+      "active": 40330,
+      "combat": 34124,
+      "combat_visits": 54,
+      "no_loss_visits": 43,
+      "late_visits": 18,
+      "late_no_loss_visits": 14,
+      "hits": 32,
+      "sources": {
+        "4.4": 1,
+        "85.0": 1,
+        "100.0": 5,
+        "9.0": 9,
+        "97.0": 8,
+        "39.0": 1,
+        "840.0": 1,
+        "0.0": 1,
+        "58.0": 3,
+        "9.4": 2
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 33,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 32,
+      "half_hearts": 33,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 6,
+      "peak_dry": 176,
+      "peak_exposed": 176,
+      "review": [],
+      "battles": [
+        {
+          "floor": 10,
+          "layout": "5.3380",
+          "start": 37033,
+          "seconds": 130.4
+        },
+        {
+          "floor": 5,
+          "layout": "5.3353",
+          "start": 16515,
+          "seconds": 87.767
+        },
+        {
+          "floor": 6,
+          "layout": "5.1064",
+          "start": 22489,
+          "seconds": 70.967
+        }
+      ],
+      "rate": 7,
+      "frames": 41043,
+      "actual": 3.353,
+      "grid_stops": 2286,
+      "seconds": 1368.1,
+      "wall_seconds": 408.08,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 8,
+          "combat": 1579,
+          "active": 2341
+        },
+        {
+          "floor": 2,
+          "visits": 12,
+          "combat": 2899,
+          "active": 3664
+        },
+        {
+          "floor": 3,
+          "visits": 14,
+          "combat": 3640,
+          "active": 4514
+        },
+        {
+          "floor": 4,
+          "visits": 9,
+          "combat": 2692,
+          "active": 3174
+        },
+        {
+          "floor": 5,
+          "visits": 10,
+          "combat": 4196,
+          "active": 5114
+        },
+        {
+          "floor": 6,
+          "visits": 10,
+          "combat": 4862,
+          "active": 5502
+        },
+        {
+          "floor": 7,
+          "visits": 10,
+          "combat": 4282,
+          "active": 5215
+        },
+        {
+          "floor": 8,
+          "visits": 6,
+          "combat": 2972,
+          "active": 3413
+        },
+        {
+          "floor": 10,
+          "visits": 7,
+          "combat": 7002,
+          "active": 7393
+        }
+      ],
+      "last_room": "5.3380"
+    },
+    {
+      "seed": "76YG FAQ8",
+      "version": "1.1.17",
+      "result": "Game over",
+      "excluded": null,
+      "last_tick": 15744,
+      "ticks": 15802,
+      "floor": "5",
+      "active": 15314,
+      "combat": 11448,
+      "combat_visits": 30,
+      "no_loss_visits": 26,
+      "late_visits": 0,
+      "late_no_loss_visits": 0,
+      "hits": 8,
+      "sources": {
+        "99.0": 1,
+        "411.1": 1,
+        "241.0": 1,
+        "1000.22": 1,
+        "265.0": 4
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 8,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 8,
+      "half_hearts": 8,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 2,
+      "peak_dry": 124,
+      "peak_exposed": 124,
+      "review": [],
+      "battles": [
+        {
+          "floor": 5,
+          "layout": "5.5064",
+          "start": 13785,
+          "seconds": 65.333
+        },
+        {
+          "floor": 4,
+          "layout": "5.3397",
+          "start": 10380,
+          "seconds": 57.867
+        },
+        {
+          "floor": 1,
+          "layout": "5.5164",
+          "start": 1328,
+          "seconds": 29.267
+        }
+      ],
+      "rate": 7,
+      "frames": 15801,
+      "actual": 3.015,
+      "grid_stops": 805,
+      "seconds": 526.733,
+      "wall_seconds": 174.699,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 8,
+          "combat": 1652,
+          "active": 2259
+        },
+        {
+          "floor": 2,
+          "visits": 8,
+          "combat": 1037,
+          "active": 1543
+        },
+        {
+          "floor": 3,
+          "visits": 15,
+          "combat": 2445,
+          "active": 3644
+        },
+        {
+          "floor": 4,
+          "visits": 14,
+          "combat": 3282,
+          "active": 4484
+        },
+        {
+          "floor": 5,
+          "visits": 6,
+          "combat": 3032,
+          "active": 3384
+        }
+      ],
+      "last_room": "5.5064"
+    },
+    {
+      "seed": "JQJ6 P07V",
+      "version": "1.1.17",
+      "result": "Win",
+      "excluded": null,
+      "last_tick": 20152,
+      "ticks": 20153,
+      "floor": "10",
+      "active": 19381,
+      "combat": 12614,
+      "combat_visits": 54,
+      "no_loss_visits": 47,
+      "late_visits": 21,
+      "late_no_loss_visits": 18,
+      "hits": 7,
+      "sources": {
+        "9.0": 4,
+        "1000.22": 1,
+        "9.2": 1,
+        "78.1": 1
+      },
+      "payments": 0,
+      "unknown": 0,
+      "hit_half_hearts": 8,
+      "rejected_acquisitions": [],
+      "item_loss_ticks": {},
+      "losses": 7,
+      "half_hearts": 8,
+      "bones": 0,
+      "takeovers": 0,
+      "dry_rooms": 2,
+      "peak_dry": 99,
+      "peak_exposed": 99,
+      "review": [],
+      "battles": [
+        {
+          "floor": 10,
+          "layout": "5.3380",
+          "start": 18403,
+          "seconds": 54.7
+        },
+        {
+          "floor": 1,
+          "layout": "5.1018",
+          "start": 1076,
+          "seconds": 36.3
+        },
+        {
+          "floor": 6,
+          "layout": "5.1062",
+          "start": 11881,
+          "seconds": 22.233
+        }
+      ],
+      "rate": 7,
+      "frames": 20153,
+      "actual": 2.319,
+      "grid_stops": 806,
+      "seconds": 671.767,
+      "wall_seconds": 289.717,
+      "leech_visits": 0,
+      "leech_hits": 0,
+      "orbit_hits": 0,
+      "stages": [
+        {
+          "floor": 1,
+          "visits": 7,
+          "combat": 1456,
+          "active": 2301
+        },
+        {
+          "floor": 2,
+          "visits": 12,
+          "combat": 1832,
+          "active": 2642
+        },
+        {
+          "floor": 3,
+          "visits": 9,
+          "combat": 792,
+          "active": 1385
+        },
+        {
+          "floor": 4,
+          "visits": 6,
+          "combat": 828,
+          "active": 1192
+        },
+        {
+          "floor": 5,
+          "visits": 8,
+          "combat": 1024,
+          "active": 1598
+        },
+        {
+          "floor": 6,
+          "visits": 20,
+          "combat": 1653,
+          "active": 3148
+        },
+        {
+          "floor": 7,
+          "visits": 10,
+          "combat": 964,
+          "active": 1671
+        },
+        {
+          "floor": 8,
+          "visits": 8,
+          "combat": 1339,
+          "active": 2074
+        },
+        {
+          "floor": 10,
+          "visits": 10,
+          "combat": 2726,
+          "active": 3370
+        }
+      ],
+      "last_room": "5.3380"
+    }
+  ],
+  "totals": {
+    "1.1.15": {
+      "combat_visits": 159,
+      "no_loss_visits": 141,
+      "late_visits": 34,
+      "late_no_loss_visits": 27,
+      "logs": 4,
+      "excluded": 0,
+      "completed": 3,
+      "wins": 1,
+      "attempts": 4,
+      "timeouts": 1,
+      "win_rate": 0.25,
+      "no_loss_wins": 0,
+      "mean_hits": 8,
+      "mean_seconds": 976.2111111111111,
+      "win_seconds": 1102.0666666666666,
+      "median_win_seconds": 1102.0666666666666,
+      "win_wall_seconds": 359.182,
+      "deaths": 2,
+      "wall_seconds": 1074.03
+    },
+    "1.1.17": {
+      "combat_visits": 188,
+      "no_loss_visits": 159,
+      "late_visits": 59,
+      "late_no_loss_visits": 51,
+      "logs": 4,
+      "excluded": 0,
+      "completed": 4,
+      "wins": 3,
+      "attempts": 4,
+      "timeouts": 0,
+      "win_rate": 0.75,
+      "no_loss_wins": 0,
+      "mean_hits": 14.25,
+      "mean_seconds": 895.6,
+      "win_seconds": 1018.5555555555555,
+      "median_win_seconds": 1015.8,
+      "win_wall_seconds": 363.4223333333333,
+      "deaths": 1,
+      "wall_seconds": 1264.966
+    }
+  }
+}

@@ -4,6 +4,42 @@ local Crossing={}
 local Patrol=include("speedrun_ai.patrol")
 local min,max,abs,ceil=math.min,math.max,math.abs,math.ceil
 
+-- In 1.950 the last plate locks every timed spike down. Some timeouts
+-- freeze at a positive value, others at -1. Require the cleared room,
+-- the plate and three consecutive identical observations of every
+-- retracted tile. A countdown, a raised tile or a gap restores blocking.
+function Crossing.observeClear(s,a,room,m)
+    if not (a.hasTimed or a.retracted) then m.retraction=nil return end
+    if #a.plates>0 then m.hadPlate=true end
+    local previous=m.retraction
+    m.retraction=nil
+    local stable=false
+    if s.clear and #a.plates==0 and (m.hadPlate or a.pressedPlate) then
+        local same=previous and previous.last==s.time-1
+        local current={last=s.time,age=1}
+        for _,c in ipairs(a.spikes) do
+            if c.timed then
+                local e=room:GetGridEntity(c.i)
+                local z=e and e:GetType()==GridEntityType.GRID_SPIKES_ONOFF and e:ToSpikes()
+                if not z or e.State~=1 or not z.Timeout then current=nil break end
+                current[c.i]=z.Timeout
+                same=same and previous[c.i]==z.Timeout
+            end
+        end
+        if current then
+            if same then current.age=previous.age+1 end
+            m.retraction=current
+            stable=current.age>=3
+        end
+    end
+    if stable~=(a.retracted==true) then
+        a.hasTimed,a.retracted=not stable,stable
+        for _,c in ipairs(a.spikes) do if c.timed then c.spikes=not stable end end
+        m.waiting,m.planAt,m.cross=nil,0,nil
+        if m.goal and m.goal.type=="timedBend" then m.goal=nil end
+    end
+end
+
 -- Timeout points at the next transition. Two successive transitions give
 -- the duration even if we observed them several ticks after the change.
 local function clocks(s,a,room,m)
@@ -184,5 +220,88 @@ function Crossing.edges(s,a,room,m,cost)
         end
     end
     return edges
+end
+
+-- A wave can be longer than its safe interval (YRTN SRSC, 1.950).
+-- Reserve the two legs touching each spike, not all legs at once.
+-- Use this only between dry cells, with no moving obstacles. Synchronous
+-- tiles and straight stretches retain their existing planners.
+function Crossing.bend(s,a,m,route,cost)
+    local clock=m.spikeClock
+    if not clock or #s.patrols>0 or s.incoming or s.urgent or #route<4 then return end
+    local safe,raised=clock.safe or 60,clock.raised or 60
+    local period=safe+raised
+    local offsets,staggered={},false
+    for i=2,#route do
+        local prev,c=route[i-1],route[i]
+        if not a:walkable(prev.x,prev.y,c.x,c.y,s.p.r+1,cost,nil,"timed") then return end
+        if i<#route then
+            local state=clock.tiles[c.i]
+            if not state or state.stop<=s.time then return end
+            local start=state.stop-(state.open and safe or 0)
+            offsets[i-1]=(s.time-start)%period
+            if offsets[i-1]~=offsets[1] then staggered=true end
+        end
+    end
+    if not staggered then return end
+    -- For each cruise pace, move the opening intervals into departure
+    -- time. Centre a launch in their intersection to allow for drift.
+    local stride,wait,best=nil,nil,-1
+    for step=max(5,ceil(62/s.build.moveSpeed)),min(20,math.floor(safe/2)-4) do
+        local lo,hi
+        for k,offset in ipairs(offsets) do
+            local open=-offset-k*step
+            if lo then
+                open=open+ceil((lo-open-safe+step)/period)*period
+            end
+            lo=max(lo or -math.huge,open+step)
+            hi=min(hi or math.huge,open+safe-step)
+            if hi-lo<8 then break end
+        end
+        if hi-lo>=8 and hi-lo>best then
+            stride,best=step,hi-lo
+            wait=math.floor((lo+hi)*0.5)%period
+        end
+    end
+    if not stride then return end
+    local key="stageSpikes:"..route[1].i
+    if wait>0 then return {type="waitSpikes",key=key,action="waitSpikes"} end
+    local last=route[#route]
+    return {type="timedBend",key=key,action="cross",route=route,stride=stride,
+        start=s.time,finish=(#route-1)*stride,x=last.x,y=last.y}
+end
+
+-- Interpolate along each straight leg. Use zero tangent at the ends
+-- and at turns, continuous cruise velocity between collinear cells.
+local function position(g,t)
+    if t>=g.finish then return g.x,g.y end
+    local n=1+t//g.stride
+    local prev,u,v,nextCell=g.route[n-1],g.route[n],g.route[n+1],g.route[n+2]
+    local dx,dy=v.x-u.x,v.y-u.y
+    local w=(t%g.stride)/g.stride
+    local f=w*w*(3-2*w)
+    if prev and u.x-prev.x==dx and u.y-prev.y==dy then f=f+w*(1-w)^2 end
+    if nextCell and nextCell.x-v.x==dx and nextCell.y-v.y==dy then f=f-w*w*(1-w) end
+    return u.x+dx*f,u.y+dy*f
+end
+
+-- Invert the same acceleration model used by the dodge controller.
+-- Correct position error every update, including during braking.
+function Crossing.drive(s,g)
+    local t=s.time-g.start
+    if t<0 or t>=g.finish+4 or s.urgent or s.incoming or #s.patrols>0 then return end
+    local p=s.p
+    local x,y=position(g,t+1)
+    local u,v=position(g,t+2)
+    local vx,vy=2*p.vx,2*p.vy
+    local dx=u-x+0.48*(x-p.x-vx)-0.62*vx
+    local dy=v-y+0.48*(y-p.y-vy)-0.62*vy
+    local norm=math.sqrt(dx*dx+dy*dy)
+    if norm<0.01 then return {action="cross"} end
+    dx,dy=dx/norm,dy/norm
+    local base=0.225*s.build.moveSpeed
+    local dot=0.155*(vx*dx+vy*dy)
+    local power=min(1,2*norm/(base+math.sqrt(max(0,base*base+4*dot*norm))))
+    return {action="cross",mx=dx*power,my=dy*power}
 end
 return Crossing

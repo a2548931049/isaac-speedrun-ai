@@ -1,4 +1,4 @@
-"""Build the AI and, with --probe, a separate optional observer ZIP."""
+"""Build the AI and optionally the independent observer and training ZIPs."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -9,6 +9,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--probe", action="store_true", help="Also package the standalone IsaacProbe observer")
+parser.add_argument("--training", action="store_true", help="Also package the standalone training clock")
 args = parser.parse_args()
 SOURCE = ROOT / "isaac_speedrun_ai"
 meta = ElementTree.parse(SOURCE / "metadata.xml")
@@ -61,3 +62,13 @@ if args.probe:
     if any(b"Isaac.ExecuteCommand" in data or b"Isaac.Spawn" in data for data in observer.values()):
         raise ValueError("Unexpected debug command in observer")
     bundle(f"IsaacProbe-{probe_version}.zip", probe.name, observer)
+if args.training:
+    training = ROOT / "IsaacTraining"
+    meta = ElementTree.parse(training / "metadata.xml")
+    release = meta.findtext("version")
+    assert meta.findtext("directory") == training.name and search(r"^\d+\.\d+\.\d+$", release)
+    contents = {name:(training/name).read_bytes() for name in ("main.lua","training_config.lua","metadata.xml")}
+    if any(token in data for data in contents.values()
+           for token in (b"Isaac.ExecuteCommand", b":Spawn(", b"Isaac.Spawn(", b"[ITEST]", b"startEnabled = true")):
+        raise ValueError("Unexpected test fixture or auto-start in training package")
+    bundle(f"IsaacTraining-{release}.zip", training.name, contents)

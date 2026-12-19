@@ -9,6 +9,9 @@ import unittest
 from unittest.mock import patch
 
 import benchmark
+import attack_lab
+from attack_cases import compile_scene, sweep, variants
+from attack_log import import_logs
 import item_lab
 from benchmark import ROOT, cases, run, snapshot
 from compare import compare, parse_args, selection
@@ -19,12 +22,174 @@ from runtime import runtime
 sys.path.insert(0, str(ROOT / "tools"))
 from capture_run import Capture, Tail
 from run_summary import context, landing_windows, present, summarize
-from run_audit import aggregate, audit_run
+from run_audit import aggregate, audit_run, no_hit
+from no_hit_report import render as render_no_hit
 from train_lead import samples as lead_samples, fit, validated, export
 
 GAME = ROOT / ".offline/api"
 BASE = ROOT / "dist/IsaacSpeedrunAI-1.1.0.zip"
 OLD = ROOT / "dist/IsaacSpeedrunAI-1.0.0.zip"
+
+
+class AttackLabTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.folder = Path(tmp.name)
+        cls.mod = cls.folder / "pilot"
+        snapshot(attack_lab.BASE, cls.mod)
+        cls.pack = {s["id"]: s for s in attack_lab.read(attack_lab.LAB / "cases.json")}
+
+    def simulate(self, inputs, jobs=1):
+        trials = [dict(next(variants(s)), scene=i) for i, s in enumerate(inputs)]
+        return attack_lab.simulate(GAME, [self.mod, self.mod], [compile_scene(s) for s in inputs], trials, jobs)
+
+    def test_orbit_tracks(self):
+        pack = attack_lab.read(attack_lab.LAB / "orbit.json")
+        self.assertEqual(sum(len(list(variants(s))) for s in pack),144)
+        for s in pack:
+            compiled = compile_scene(s, True)
+            self.assertEqual(len(compiled["frames"]),16)
+            self.assertTrue(any(a.get("parent") for a in s["actors"]))
+        self.assertEqual(len(self.simulate(pack)),6)
+        fly=next(a for a in pack[0]["actors"] if a.get("parent"))
+        for invalid in (fly["id"], -1):
+            fly["parent"]=invalid
+            with self.assertRaisesRegex(ValueError,"Invalid NPC parent"):
+                compile_scene(pack[0])
+
+    def test_no_hit_tracks(self):
+        for name, count in (("windows", 168), ("crossfire", 264), ("retreat", 48),
+                            ("opening", 150), ("waves", 72), ("approach", 144), ("pursuit", 96),
+                            ("fire", 168)):
+            pack = attack_lab.read(attack_lab.LAB / (name + ".json"))
+            self.assertEqual(sum(len(list(variants(scene))) for scene in pack), count)
+            for scene in pack:
+                self.assertEqual(len(compile_scene(scene, True)["frames"]), scene["ticks"])
+            self.assertEqual(len(self.simulate(pack)), len(pack))
+        pack = attack_lab.read(attack_lab.LAB / "waves.json")
+        shot = next(a for a in pack[0]["actors"] if a.get("flags", 0) & (1 << 21))
+        self.assertGreater(shot["age"], 0)
+        shot["age"] = -1
+        with self.assertRaisesRegex(ValueError, "Invalid projectile"):
+            compile_scene(pack[0])
+        burst = attack_lab.read(attack_lab.LAB / "pursuit.json")[2]
+        self.assertFalse(compile_scene(burst)["frames"][0][0]["active"])
+        burst["actors"][0]["passive"] = "false"
+        with self.assertRaisesRegex(ValueError, "Invalid body flags"):
+            compile_scene(burst)
+
+    def test_rush_tracks(self):
+        pack=attack_lab.read(attack_lab.LAB / "rush.json")
+        self.assertEqual(sum(len(list(variants(s))) for s in pack),78)
+        self.assertEqual(len(self.simulate(pack)),3)
+        final=compile_scene(pack[-1])
+        self.assertEqual([final["frames"][i][0]["hp"] for i in (0,6,12)],[18.5,12.1,5.6])
+        self.assertEqual(len(final["frames"][-2]),0)
+        self.assertEqual(final["frames"][-1][0]["radius"],80)
+        pack[-1]["actors"][0]["health"]=[[17,1]]
+        with self.assertRaisesRegex(ValueError,"Invalid health change"):
+            compile_scene(pack[-1])
+
+    def test_attack_tracks(self):
+        pack = list(self.pack.values())
+        self.assertEqual(sum(len(list(variants(s))) for s in pack), 342)
+        for s in pack:
+            original, mirror = compile_scene(s), compile_scene(s, True)
+            self.assertEqual(mirror["grid"], [row[::-1] for row in original["grid"]])
+            self.assertEqual(len(original["frames"]), s["ticks"])
+        a = compile_scene(self.pack["kw073ky3-22010"])
+        fly = a["frames"][13][0]
+        self.assertEqual((fly["x"], fly["y"], fly["u"], fly["v"]), (337, 270.5, 0, 0))
+        beam = compile_scene(self.pack["r1gh1p28-8424"], True)["frames"][12][0]
+        self.assertEqual((beam["x"]+beam["u"], beam["y"]+beam["v"], beam["active"]), (0,0,False))
+        with self.assertRaises(ValueError):
+            list(sweep(self.pack["sky-edge"], [30]))
+        with self.assertRaises(ValueError):
+            compile_scene(dict(a, player=[1,2,float("nan"),0]))
+
+    def test_controller_sees_no_future_contact_windows(self):
+        shifted = list(sweep(self.pack["sky-edge"], [-3, 0, 4]))
+        rows = self.simulate(shifted)
+        self.assertEqual(rows, self.simulate(shifted, jobs=3))
+        def movement(row):
+            return [f[:7]+f[9:] for f in row["new"]["trace"]]
+        self.assertEqual(movement(rows[0]), movement(rows[2]))
+        self.assertNotEqual(rows[0]["new"]["contact"], rows[2]["new"]["contact"])
+        self.assertTrue(all(r["change"] is None for r in rows))
+
+    def test_geometry_and_before_input_contact(self):
+        def scene(**actor):
+            return dict(id="test", ticks=2, speed=1, player=[320,280,0,0], actors=[actor])
+        rows = self.simulate([
+            scene(kind="beam", r=6, path=[[1,200,280,80,0,2]]),
+            scene(kind="beam", r=6, path=[[1,200,280,80,0,2]], axis=[150,0]),
+            scene(kind="ring", ring=85, r=7, path=[[1,320,280,0,0]]),
+            self.pack["ring-sweep"],
+        ])
+        self.assertEqual([row["new"]["trace"][0][7] for row in rows[:3]], [24,-16,68])
+        self.assertEqual(rows[1]["new"]["contact"], 1)
+        self.assertNotIn("escape", rows[1]["new"])
+        self.assertEqual(rows[0]["new"]["trace"][0][:7], rows[1]["new"]["trace"][0][:7])
+        self.assertIsNone(rows[3]["new"]["contact"])
+
+    def test_witness_reaches_the_end_without_contact(self):
+        row, = self.simulate([self.pack["r1gh1p28-8424"]])
+        result = row["new"]
+        self.assertEqual((row["firstSeen"], result["contact"]), (13, 14))
+        alt = result["escape"]
+        self.assertEqual(alt["start"], 7)
+        self.assertEqual(len(alt["path"]), 14-alt["start"])
+        # Check the final point against the measured axis independently.
+        x, y = alt["path"][-1]
+        distance = abs((x-434)*313+(y-197)*4)/(313**2+4**2)**.5
+        self.assertGreater(distance, 26)
+        self.assertAlmostEqual(distance-26, alt["margin"], places=4)
+
+    def test_import_needs_loss_and_continuous_entity_identity(self):
+        from attack_cases import DEFAULT_GRID
+        events = ["1.1.14 loaded", "Seed TEST SEED continued=false",
+                  "Visit t1 room=1/1 grid=84 layout=1.2 frame=1 hp=6,0,0 build=tears speed=1 dmg=3.5 delay=11 fly=0",
+                  "Grid t1 width=15 origin=40,120 cells="+"".join(DEFAULT_GRID)]
+        for tick, x in [(1,380),(4,350),(6,330)]:
+            events.append(f"Trace t{tick} active={tick} uncleared=1 combat=1 peakDry=0 peakStuck=0 replans=0 "
+                          "clear=0 pos=320,280 vel=0,0 move=0,0 fire=0,0 action=fight goal=- via=0,0 "
+                          f"count=1 dry=0 stuck=0 target=- near=body:96.0,{x},280,0,0 inv=0 nearId=123")
+        events.append("Damage t7 amount 1.0 source 96.0 flags 0 at 320,280")
+        log = self.folder / "attack.log"
+        def archive(lines):
+            log.write_text("".join("[Speedrun AI] "+s+"\n" for s in lines), encoding="utf-8")
+            return import_logs([log, log])
+        self.assertEqual(archive(events), ([], []))
+        events.append("Health t7 before=6,0,0 after=5,0,0 at=320,280")
+        (case,), rejected = archive(events)
+        self.assertEqual(rejected, [])
+        self.assertEqual(case["actors"][0]["path"][-1], [7,320,280,0,0])
+        events[6] = events[6].replace("nearId=123", "nearId=234")
+        accepted, rejected = archive(events)
+        self.assertFalse(accepted)
+        self.assertEqual(rejected[0]["tick"], 7)
+
+    def test_attack_gate_and_frozen_rerun(self):
+        out = self.folder / "report"
+        params = [str(GAME), str(ROOT/"dist/IsaacSpeedrunAI-1.1.8.zip"), str(attack_lab.BASE),
+                  "--case", "sky-edge", "--variant", "1", "--out", str(out)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(attack_lab.main(params), 1)
+        report = attack_lab.read(out/"report.json")
+        self.assertEqual(report["summary"]["lost"], 1)
+        self.assertFalse(attack_lab.blocked("off", report["summary"]))
+        self.assertTrue(attack_lab.blocked("strict", report["summary"]))
+        self.assertNotIn("/*RESULTS*/", (out/"index.html").read_text(encoding="utf-8"))
+        args = attack_lab.parse_args([str(GAME), "--rerun", str(out/"report.json")])
+        pack, trials, _ = attack_lab.select(args)
+        self.assertEqual(pack, report["pack"])
+        self.assertEqual([(r["id"],r["variant"]) for r in trials], [("sky-edge",1)])
+        report["cases"][0]["speed"] += .5
+        benchmark.save_json(out/"report.json", report)
+        with self.assertRaises(ValueError):
+            attack_lab.select(args)
 
 
 class OfflineTests(unittest.TestCase):
@@ -108,8 +273,8 @@ class OfflineTests(unittest.TestCase):
             world.entities={fakeEntity(EntityType.ENTITY_GAPER,500,280)}
             tick(100)
             local hit=callbacks[m.MC_ENTITY_TAKE_DMG]
-            hit(nil,fakePlayer(),1,0,nil)
-            hit(nil,p,1,0,nil)
+            assert(hit(nil,fakePlayer(),1,0,nil)==nil)
+            assert(hit(nil,p,1,0,nil)==nil)
             tick(4)
             hit(nil,p,1,4,{Type=9, Variant=2})
             p.red=p.red-1
@@ -400,6 +565,43 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual((row["combat_visits"],row["no_loss_visits"]),(3,2))
         self.assertEqual((row["late_visits"],row["late_no_loss_visits"]),(2,1))
 
+    def test_no_hit_requires_a_complete_clean_route(self):
+        lines = ["1.1.21 loaded", "Seed TEST SEED continued=false"]
+        totals = " active=1 uncleared=0 combat=1 peakDry=0 peakStuck=0 replans=0"
+        for t, floor in enumerate((1, 2, 3, 4, 5, 6, 7, 8, 10), 1):
+            layout = "5.1" if floor in (6, 8, 10) else "1.2"
+            lines.extend([
+                f"Visit t{t} room={floor}/0 grid=84 layout={layout} frame=1 hp=6,0,0 "
+                "build=tears speed=1 dmg=3.5 delay=11 fly=0",
+                f"Trace t{t}{totals} clear=1 count=0 dry=0 stuck=0 inv=0 pos=200,200 "
+                "move=0,0 fire=0,0 action=finish target=- near=- via=0,0 goal=-",
+                f"Leave t{t} reason={'end' if floor==10 else 'room'}{totals}"])
+        lines.append("Win at tick 10")
+        data = "\n".join("[Speedrun AI] " + s for s in lines)
+        result = no_hit(data)
+        self.assertTrue(result["verified"])
+        run, = summarize(data.splitlines())
+        html = render_no_hit(data, result, run)
+        payload = json.loads(html.split('type="application/json">', 1)[1].split('</script>', 1)[0])
+        self.assertEqual(len(payload["rooms"]), 9)
+        self.assertEqual(payload["rooms"][-1]["frames"][0][:4], [9, 200, 200, "finish"])
+        self.assertEqual(payload["rooms"][-1]["delay"], "11")
+        with self.assertRaises(ValueError):
+            render_no_hit(data, dict(result, verified=False), run)
+        for altered in (
+            data.replace("continued=false", "continued=true"),
+            data.replace("Win", "Game over"),
+            data.replace("room=10/", "room=9/"),
+            data.replace("Trace t4", "Missing t4"),
+            data.replace("Trace t4", "1.1.22 loaded\n[Speedrun AI] Trace t4"),
+            data.replace("hp=6", "hp=5", 2).replace("hp=6", "hp=4", 1),
+            data + "\n[Speedrun AI] Damage t2 amount 1 source 9.0 flags 0",
+            data + "\n[Speedrun AI] OFF", data + "\n[Training] rate=7 tick=0",
+            data + "\n[Arena] begin", data + "\nError in callback"):
+            self.assertFalse(no_hit(altered)["verified"])
+        with self.assertRaises(ValueError):
+            no_hit(data + "\n" + data)
+
     def test_cost_of_acquired_item(self):
         visit=" grid=84 layout=1.2 frame=1 hp=6,0,0 build=tears speed=1 dmg=3.5 delay=11 fly=0"
         lines=["Seed TEST SEED continued=false", "Visit t1 room=1/1"+visit,
@@ -451,6 +653,26 @@ class OfflineTests(unittest.TestCase):
             row[key]=old
         for row in trace:
             row["goal"]="d:9:2"
+        self.assertEqual(audit_run(run)["excluded"],"unfinished")
+
+    def test_stalled_uncleared_room_without_foes(self):
+        lines=["1.1.15 loaded","Seed TEST SEED continued=false",
+               "Visit t1 room=1/1 grid=21 layout=1.703 frame=1 hp=6,0,0 build=tears speed=1 dmg=3.5 delay=11 fly=0"]
+        totals=" active={0} uncleared={0} combat=0 peakDry=0 peakStuck=0 replans=0"
+        for t in range(1,5402,3):
+            lines.append(f"Trace t{t}"+totals.format(t)+
+                         " clear=0 pos=80,280 vel=0,0 move=0.00,0.00 fire=0.00,0.00 action=wait goal=-"
+                         " via=0,0 count=0 dry=0 stuck=0 target=- near=- inv=0")
+        lines+=["Leave t5401 reason=exit"+totals.format(5401),"Exit"]
+        run,=summarize("[Speedrun AI] "+line for line in lines)
+        self.assertEqual(audit_run(run)["result"],"timeout")
+        trace=run["segments"][0]["trace"]
+        for key,value in (("count",1),("action","waitSpikes"),("goal","plate:42"),("move","0,1"),("fire","1,0")):
+            old=trace[15][key]
+            trace[15][key]=value
+            self.assertEqual(audit_run(run)["excluded"],"unfinished")
+            trace[15][key]=old
+        trace.pop(100)
         self.assertEqual(audit_run(run)["excluded"],"unfinished")
 
     def test_single_run_capture_and_old_logs(self):

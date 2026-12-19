@@ -1,0 +1,7 @@
+﻿order,version,seed,clean_to_four,stop,fourth_tick,first_floor,first_tick,first_source,first_layout,damage_callbacks,losses,payments,visits,combat_visits,frames_rechecked,policy,log_sha256
+1,1.1.28,LB3G 823D,True,floor4,7534,,,,,0,0,0,34,16,0,6731c0687a,8387e6b47d4d65f8e3c441dd4083c366f6ad09f5f5054475ed142a37f18a0de7
+2,1.1.30,1PH8 1ZWQ,True,floor4,4557,,,,,0,0,0,22,10,0,2c27aef493,b4a1b5d83669e805a79906e521903c9da2b671b1157352ebbbada9fd7c4a6b65
+3,1.1.28,2V36 R4ST,False,first_hit,,1,162,18.0,1.110,1,1,0,2,1,60,6731c0687a,7b9c3245d3eed0e5ead68e4d4054563f6b4729cafaf30ae5c86beef7eccfe052
+4,1.1.30,09VY X9LC,False,first_hit,,3,5330,0.8,1.1007,1,1,0,22,12,60,2c27aef493,33526858c431fc3569ad1fe6daa5414725533f058aa0af73a4e8d4ae1eb31be8
+5,1.1.28,PMM2 BJJT,False,first_hit,,2,3143,261.0,5.5022,1,1,0,17,10,60,6731c0687a,3a9c034894fa45a6fe390cd893a692689880c33009aace18e6b311a8255fcd0c
+6,1.1.30,HDAA L1WY,False,first_hit,,3,6038,1000.24,5.2021,1,1,0,37,13,60,2c27aef493,ad0a4c219609cfb70cb3824be9e3d70541706dcab3d942ee6021b4ad15f6eca1

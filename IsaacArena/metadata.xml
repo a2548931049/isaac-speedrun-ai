@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Isaac Arena</name>
+    <directory>IsaacArena</directory>
+    <description>Standalone single-player combat trials. Use an isolated new Isaac run only. F2 starts a batch and restarts the run. F3 stops. Includes Speedrun AI and the training clock.</description>
+    <version>0.1.4</version>
+    <visibility>Private</visibility>
+    <tag id="Lua"/>
+</metadata>

@@ -1,0 +1,4 @@
+﻿seed,event,tick,source,kind,horizon,skip,frames,old_gap,old_other,old_end_error,old_first,old_shots,old_source,old_contact,new_gap,new_other,new_end_error,new_first,new_shots,new_source,new_contact,resolved,regression
+PMM2 BJJT,1,3143,261.0,body,36,,36,-3.47077,,0.1516,3137,6,True,True,33.10819,,108.1249,3124,6,False,False,True,False
+HDAA L1WY,1,6038,1000.24,pool,36,,36,-30.75721,55.76341,0.03,6003,35,True,True,45.81561,55.76341,111.5282,6003,35,False,False,True,False
+2V36 R4ST,1,162,18.0,body,36,,36,-0.03372,38.93639,0.2862,136,2,True,True,19.1494,55.26,165.1238,128,5,False,False,True,False

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>原速整局基准 · Isaac Speedrun AI</title>
+<style>
+:root{color-scheme:light;--ink:#17352f;--sub:#53665d;--paper:#f3f5ef;--rule:#dce2d9;--card:#fff;--green:#046853;--win:#dbf4e8;--loss:#ffe8de;--rust:#913b26;--warn:#83561b;--cream:#fff0cc}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1110px;margin:36px auto;padding:0 24px 20px}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.03em}
+h2{font-size:20px}header{background:#103e36;color:#fff;border-radius:18px;padding:24px 26px 26px}
+header p{color:#bee2d4;margin-top:4px}.eyebrow{letter-spacing:.14em;font-size:12px;font-weight:650;color:#a9e4cb}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 28px}
+section,details{border:1px solid var(--rule);background:var(--card);border-radius:13px}
+section{padding:16px 18px}small,article p,footer{color:var(--sub);font-size:13px}
+strong{display:block;font-size:clamp(24px,3vw,31px);line-height:1.4;letter-spacing:-.025em;color:var(--green);margin:4px 0}
+.tools,.counts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tools{justify-content:space-between}.counts{margin:12px 0 16px}
+select{font:inherit;padding:5px 12px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:8px}
+.result{display:inline-block;justify-self:start;border-radius:5px;padding:2px 9px;font-weight:600;font-size:13px;background:var(--cream);color:var(--warn)}
+.win{background:var(--win);color:var(--green)}.game{background:var(--loss);color:var(--rust)}
+details{overflow:hidden;margin:7px 0}summary{cursor:pointer;display:grid;grid-template-columns:1.25fr .78fr .7fr 1fr 1fr 1fr auto;gap:9px;padding:14px 16px;align-items:center;font-size:14px}
+summary::after{content:'＋';color:var(--green);font-size:17px}details[open] summary{background:var(--paper)}
+details[open] summary::after{content:'−'}summary:focus-visible{outline:2px solid var(--green);outline-offset:-3px}
+article{padding:14px 18px}table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0}
+td,th{padding:6px 9px;text-align:right;border-bottom:1px solid var(--rule)}td:first-child,th:first-child{text-align:left}
+th{color:var(--sub);font-weight:500}footer{margin:20px 0}footer p+p{margin-top:5px}
+@media(max-width:875px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}summary{grid-template-columns:1.3fr .9fr 1fr auto;gap:5px 12px}summary::after{grid-column:4;grid-row:1/3}}
+@media(max-width:540px){main{margin:12px auto;padding:0 10px}header{padding:16px}.cards{gap:7px;margin:9px 0 18px}section{padding:11px 10px}small{font-size:12px}.result{padding:2px 6px}summary{grid-template-columns:1.2fr 1fr auto;gap:5px 7px;padding:11px;font-size:13px}summary::after{grid-column:3;grid-row:1/4}article{padding:11px}td,th{padding:5px 2px}header p{font-size:13px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#e7efe9;--paper:#17211e;--sub:#adbdaf;--rule:#374740;--card:#212f2a;--green:#80ddbd;--win:#1d493c;--loss:#563327;--rust:#ffc7ad;--warn:#f6d38e;--cream:#42381e}}
+</style>
+<main>
+<header><div class="eyebrow">ISAAC SPEEDRUN AI　/　实机验证</div><h1>原速整局基准</h1><p>AI 1.1.27　·　普通以撒　·　6 个随机种子</p></header>
+<div class="cards"><section><small>自动通关</small><strong>1 / 6</strong><small>16.7%　95% 区间 3%–56%</small></section><section><small>胜局中位用时</small><strong>15:14.2</strong><small>平均 15:14.2</small></section><section><small>无伤进入第四层</small><strong>1 / 6</strong><small>前三层首伤 5 局</small></section><section><small>严格无伤通关</small><strong>0 / 6</strong><small>59 段受伤前记录</small></section></div>
+<div class="tools"><h2>逐局记录</h2><select id="result" aria-label="按结果筛选">
+<option value="">全部结果</option><option value="win">通关</option><option value="game">阵亡</option>
+<option value="timeout">确认停滞</option><option value="limit">达到上限</option><option value="interrupted">中断</option></select></div>
+<div class="counts"><span class="result win">通关 1</span><span class="result game">阵亡 2</span><span class="result timeout">确认停滞 2</span><span class="result limit">达到上限 0</span><span class="result interrupted">中断 1</span></div><div id="list"><details data-result="game"><summary><b>01　MKYN S1SZ</b><span class="result game">阵亡</span><span>第 10 层</span><span>用时 19:06.6</span><span>掉血 19 次</span><span>首伤 1:45.9</span></summary><article><p>首个受伤回调　第 2 层　10.0　房型 1.859　·　末房 5.3383　·　无掉血战斗段 43/52</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>8</td><td>5</td><td>1:21.1</td><td>0</td></tr><tr><td>2</td><td>5</td><td>4</td><td>0:52.5</td><td>5</td></tr><tr><td>3</td><td>6</td><td>5</td><td>1:37.6</td><td>1</td></tr><tr><td>4</td><td>6</td><td>3</td><td>0:35.3</td><td>0</td></tr><tr><td>5</td><td>7</td><td>6</td><td>1:33.2</td><td>5</td></tr><tr><td>6</td><td>7</td><td>6</td><td>2:12.9</td><td>0</td></tr><tr><td>7</td><td>12</td><td>9</td><td>2:20.2</td><td>2</td></tr><tr><td>8</td><td>13</td><td>9</td><td>3:14.7</td><td>5</td></tr><tr><td>10</td><td>7</td><td>5</td><td>2:33.7</td><td>1</td></tr></table><p>确认来源　10.0 × 1、96.0 × 4、1000.23 × 1、1000.22 × 1、251.0 × 1、410.0 × 3、66.10 × 1、254.0 × 1、100.1 × 3、216.1 × 1、310.0 × 1、1000.19 × 1　·　未确认 0　·　生命支付 0　·　受伤回调 19　·　回放窗口 19</p></article></details><details data-result="game"><summary><b>02　GLBR 7Z2Q</b><span class="result game">阵亡</span><span>第 7 层</span><span>用时 11:41.4</span><span>掉血 13 次</span><span>首伤 2:00.8</span></summary><article><p>首个受伤回调　第 2 层　9.0　房型 1.918　·　末房 5.3401　·　无掉血战斗段 42/46</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>8</td><td>4</td><td>1:22.0</td><td>0</td></tr><tr><td>2</td><td>9</td><td>6</td><td>0:52.3</td><td>1</td></tr><tr><td>3</td><td>11</td><td>5</td><td>0:51.5</td><td>0</td></tr><tr><td>4</td><td>10</td><td>4</td><td>0:32.3</td><td>0</td></tr><tr><td>5</td><td>15</td><td>11</td><td>1:38.3</td><td>3</td></tr><tr><td>6</td><td>14</td><td>11</td><td>2:11.5</td><td>1</td></tr><tr><td>7</td><td>8</td><td>5</td><td>1:02.4</td><td>8</td></tr></table><p>确认来源　9.0 × 3、85.0 × 1、900.0 × 2、269.0 × 1、218.0 × 1、0.14 × 1、101.0 × 4　·　未确认 0　·　生命支付 0　·　受伤回调 13　·　回放窗口 13</p></article></details><details data-result="timeout"><summary><b>03　KDD4 X9EG</b><span class="result timeout">确认停滞</span><span>第 5 层</span><span>用时 —</span><span>掉血 6 次</span><span>首伤 4:48.5</span></summary><article><p>首个受伤回调　第 4 层　220.0　房型 1.445　·　末房 1.1298　·　无掉血战斗段 20/25</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>12</td><td>6</td><td>1:24.7</td><td>0</td></tr><tr><td>2</td><td>7</td><td>4</td><td>1:01.4</td><td>0</td></tr><tr><td>3</td><td>10</td><td>5</td><td>0:59.9</td><td>0</td></tr><tr><td>4</td><td>12</td><td>5</td><td>2:24.2</td><td>5</td></tr><tr><td>5</td><td>14</td><td>5</td><td>5:02.4</td><td>1</td></tr></table><p>确认来源　220.0 × 1、96.0 × 1、304.0 × 1、9.0 × 1、267.0 × 1、41.0 × 1　·　未确认 0　·　生命支付 0　·　受伤回调 6　·　回放窗口 6</p></article></details><details data-result="timeout"><summary><b>04　MDCS 4Y7R</b><span class="result timeout">确认停滞</span><span>第 8 层</span><span>用时 —</span><span>掉血 8 次</span><span>首伤 3:35.3</span></summary><article><p>首个受伤回调　第 3 层　96.0　房型 1.79　·　末房 1.187　·　无掉血战斗段 40/45</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>8</td><td>4</td><td>1:15.7</td><td>0</td></tr><tr><td>2</td><td>8</td><td>5</td><td>0:39.1</td><td>0</td></tr><tr><td>3</td><td>11</td><td>7</td><td>1:18.0</td><td>1</td></tr><tr><td>4</td><td>6</td><td>4</td><td>0:53.9</td><td>1</td></tr><tr><td>5</td><td>17</td><td>8</td><td>1:43.8</td><td>5</td></tr><tr><td>6</td><td>22</td><td>8</td><td>1:22.7</td><td>0</td></tr><tr><td>7</td><td>8</td><td>6</td><td>0:32.2</td><td>1</td></tr><tr><td>8</td><td>4</td><td>3</td><td>3:34.2</td><td>0</td></tr></table><p>确认来源　96.0 × 1、916.0 × 1、881.0 × 1、402.0 × 3、261.1 × 1、0.14 × 1　·　未确认 0　·　生命支付 0　·　受伤回调 8　·　回放窗口 8</p></article></details><details data-result="win"><summary><b>05　BG11 2911</b><span class="result win">通关</span><span>第 10 层</span><span>用时 15:14.2</span><span>掉血 9 次</span><span>首伤 1:37.0</span></summary><article><p>首个受伤回调　第 2 层　222.0　房型 1.266　·　末房 5.3382　·　无掉血战斗段 47/54</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>8</td><td>3</td><td>1:01.8</td><td>0</td></tr><tr><td>2</td><td>10</td><td>7</td><td>1:59.8</td><td>1</td></tr><tr><td>3</td><td>10</td><td>5</td><td>0:51.0</td><td>2</td></tr><tr><td>4</td><td>8</td><td>5</td><td>1:15.2</td><td>0</td></tr><tr><td>5</td><td>10</td><td>8</td><td>1:01.4</td><td>1</td></tr><tr><td>6</td><td>8</td><td>4</td><td>1:00.5</td><td>0</td></tr><tr><td>7</td><td>11</td><td>9</td><td>1:24.3</td><td>2</td></tr><tr><td>8</td><td>9</td><td>5</td><td>1:00.9</td><td>1</td></tr><tr><td>10</td><td>9</td><td>8</td><td>2:07.5</td><td>2</td></tr></table><p>确认来源　222.0 × 1、0.0 × 1、1000.23 × 1、0.14 × 1、287.0 × 2、9.0 × 1、260.10 × 1、1000.19 × 1　·　未确认 0　·　生命支付 0　·　受伤回调 9　·　回放窗口 9</p></article></details><details data-result="interrupted"><summary><b>06　34T0 V0S0</b><span class="result interrupted">中断</span><span>第 5 层</span><span>用时 —</span><span>掉血 4 次</span><span>首伤 1:47.4</span></summary><article><p>首个受伤回调　第 2 层　16.2　房型 1.125　·　末房 1.76　·　无掉血战斗段 23/26</p><table><tr><th>楼层</th><th>进房</th><th>战斗段</th><th>战斗时间</th><th>掉血</th></tr><tr><td>1</td><td>7</td><td>3</td><td>0:59.0</td><td>0</td></tr><tr><td>2</td><td>8</td><td>4</td><td>0:45.1</td><td>2</td></tr><tr><td>3</td><td>11</td><td>6</td><td>1:35.5</td><td>0</td></tr><tr><td>4</td><td>12</td><td>8</td><td>1:32.0</td><td>1</td></tr><tr><td>5</td><td>6</td><td>5</td><td>1:10.0</td><td>1</td></tr></table><p>确认来源　16.2 × 1、33.0 × 1、250.0 × 1、9.1 × 1　·　未确认 0　·　生命支付 0　·　受伤回调 4　·　回放窗口 4</p></article></details></div><p id="empty" hidden>本批没有这类记录。</p>
+<footer>
+<p>按开局顺序列出。通关率以所有已接管的新局为分母，含阵亡、停滞、达到上限及中断。区间采用 Wilson 方法，每局计一次。</p>
+<p>用时取结局计时器，格式为分和秒，胜局统计只包含通关局。战斗段按一次进房内有战斗帧计数。首伤时间指首个伤害回调，可能被道具抵消，实际掉血另计。</p>
+<p>无伤进入第四层指进入时尚无伤害回调或掉血。严格无伤另核对接管、主线首领、楼层与胜利记录。回放窗口仅表示捕获的片段数。</p>
+</footer>
+</main>
+<script>
+const select=document.getElementById("result")
+function filter(){
+  let count=0
+  for(const run of document.querySelectorAll("#list details")){
+    run.hidden=Boolean(select.value&&select.value!==run.dataset.result)
+    if(!run.hidden)count++
+  }
+  document.getElementById("empty").hidden=count>0
+}
+select.addEventListener("change",filter)
+filter()
+</script>
+</html>

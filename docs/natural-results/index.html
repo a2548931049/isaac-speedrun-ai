@@ -1,0 +1,128 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自然局对照 · Isaac Speedrun AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#213731;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1060px;margin:32px auto;padding:0 22px 36px}h1{margin:0;font-size:32px}h2{font-size:20px;margin:28px 0 10px}
+p,small,th{color:#51665f;font-size:14px}p{margin:6px 0 14px}header{background:#123e35;color:white;border-radius:15px;padding:22px 26px}
+header small{color:#a6e6cf;font-weight:600;letter-spacing:.12em}header p{color:#d5eee4;margin:4px 0}
+.scroll{overflow:auto}table{border-collapse:collapse;background:white;width:100%;white-space:nowrap}td,th{padding:10px 14px;text-align:right;border-bottom:1px solid #e1e6df}
+td:first-child,th:first-child{text-align:left}th{background:#e9eee8;font-weight:500}tr:last-child td{border:0}
+details,.scroll{border:1px solid #dce3db;border-radius:12px;background:white;margin:6px 0}
+summary{cursor:pointer;padding:12px 16px}summary:hover,details[open] summary{background:#e9f4ee;border-radius:11px}
+.line{display:inline-grid;grid-template-columns:1.5fr 1.2fr 1fr 1.2fr 1.2fr 1fr;width:96%;gap:8px;align-items:center}
+.line span{text-align:right}.line b{letter-spacing:.04em}strong{color:#007356}.dead{color:#ac4022}.idle{color:#8a5b09}
+.body{padding:6px 17px 14px}.bar{background:#e1e9e5;height:10px;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#19876c}
+.axis{display:grid;grid-template-columns:58px 1fr 100px 100px 74px;gap:10px;align-items:center;text-align:right;font-size:14px;padding:4px 1px}
+.axis span:first-child{text-align:left}.axis.head{font-size:12px;color:#64766d}
+@media(max-width:740px){main{padding:0 10px;margin:15px auto}h1{font-size:24px}.line{grid-template-columns:repeat(3,1fr);width:93%;font-size:13px}.line span{text-align:left}.axis{grid-template-columns:42px 1fr 58px 58px 44px;font-size:12px;gap:6px}.body{padding:6px 10px}summary{padding:10px}}
+</style><main><header><small>ISAAC SPEEDRUN AI　/　自然局实测</small>
+<h1>通关率与耗时</h1>
+<p>共 8 次尝试　·　7 倍档　·　时间为分:秒</p></header>
+<h2>版本对照</h2><div class="scroll"><table><tr><th>版本</th><th>通关 / 尝试</th><th>通关率</th><th>阵亡</th><th>超时</th><th>胜局均时</th><th>胜局中位数</th><th>胜局平均实耗</th></tr>
+<tr><td><b>1.1.15</b></td><td>1 / 4</td><td><strong>25.0%</strong></td><td>2</td><td>1</td><td>18:22.1</td><td>18:22.1</td><td>5:59.2</td></tr>
+<tr><td><b>1.1.17</b></td><td>3 / 4</td><td><strong>75.0%</strong></td><td>1</td><td>0</td><td>16:58.6</td><td>16:55.8</td><td>6:03.4</td></tr>
+</table></div><p>阵亡与确认超时计入尝试总数。均时和中位数只统计通关局。实耗从新局开始计到结局或停止，不含启动游戏的时间。不同种子的路线和配装会影响成绩，小样本只作观察。</p>
+<h2>AI 1.1.15</h2><p>展开种子查看分层时间与掉血来源。所有进度条使用同一时长刻度。</p>
+<details><summary><span class="line"><b>2BZB RRR9</b><strong class="idle">超时</strong><span>第 4 层</span><span>游戏 —</span><span>实耗 2:27.2</span><span>受伤 2 次</span></span></summary>
+<div class="body"><p>实际 3.67 倍　·　靠近障碍等原因暂停额外更新 371 次　·　最后房型 1.703　·　未掉血战斗房段 16/17　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:19.92%"></i></div><span>1:10.2</span><span>0:47.2</span><span>9</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:14.67%"></i></div><span>0:51.7</span><span>0:23.9</span><span>9</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:16.01%"></i></div><span>0:56.5</span><span>0:31.3</span><span>9</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:100.00%"></i></div><span>5:52.6</span><span>0:50.2</span><span>8</span></div>
+<p>最长战斗房段　第 4 层 1.89（0:33.9）　·　第 1 层 5.2051（0:25.5）　·　第 1 层 1.1125（0:09.6）</p>
+<p>受伤来源　96.0 × 1、0.0 × 1　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<details><summary><span class="line"><b>DV17 YXX7</b><strong class="dead">阵亡</strong><span>第 7 层</span><span>游戏 13:26.9</span><span>实耗 4:04.3</span><span>受伤 9 次</span></span></summary>
+<div class="body"><p>实际 3.30 倍　·　靠近障碍等原因暂停额外更新 836 次　·　最后房型 1.826　·　未掉血战斗房段 36/38　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:23.80%"></i></div><span>1:23.9</span><span>1:05.7</span><span>9</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:28.17%"></i></div><span>1:39.3</span><span>1:05.9</span><span>10</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:21.48%"></i></div><span>1:15.7</span><span>0:59.3</span><span>7</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:34.70%"></i></div><span>2:02.4</span><span>1:36.4</span><span>15</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:40.46%"></i></div><span>2:22.7</span><span>1:48.6</span><span>15</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:54.49%"></i></div><span>3:12.1</span><span>2:50.1</span><span>10</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:19.81%"></i></div><span>1:09.9</span><span>0:32.6</span><span>4</span></div>
+<p>最长战斗房段　第 6 层 5.1064（1:44.9）　·　第 5 层 5.5060（0:51.5）　·　第 4 层 5.1033（0:38.1）</p>
+<p>受伤来源　81.0 × 1、23.2 × 1、0.9 × 7　·　支付 0 次　·　来源不明的生命变化 2 次</p></div></details>
+<details><summary><span class="line"><b>YNMS CGRG</b><strong class="win">通关</strong><span>第 10 层</span><span>游戏 18:22.1</span><span>实耗 5:59.2</span><span>受伤 11 次</span></span></summary>
+<div class="body"><p>实际 3.07 倍　·　靠近障碍等原因暂停额外更新 1220 次　·　最后房型 5.3381　·　未掉血战斗房段 47/55　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:23.13%"></i></div><span>1:21.6</span><span>0:59.9</span><span>8</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:18.22%"></i></div><span>1:04.2</span><span>0:43.7</span><span>11</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:22.89%"></i></div><span>1:20.7</span><span>0:50.1</span><span>13</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:22.74%"></i></div><span>1:20.2</span><span>1:03.5</span><span>9</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:35.75%"></i></div><span>2:06.1</span><span>1:31.5</span><span>12</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:70.44%"></i></div><span>4:08.4</span><span>3:24.4</span><span>13</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:31.81%"></i></div><span>1:52.2</span><span>1:32.6</span><span>9</span></div>
+<div class="axis"><span>第 8 层</span><div class="bar"><i style="width:43.96%"></i></div><span>2:35.0</span><span>2:09.0</span><span>11</span></div>
+<div class="axis"><span>第 10 层</span><div class="bar"><i style="width:36.48%"></i></div><span>2:08.6</span><span>1:54.7</span><span>6</span></div>
+<p>最长战斗房段　第 10 层 5.3381（1:21.6）　·　第 6 层 5.1061（1:14.3）　·　第 6 层 1.742（0:46.9）</p>
+<p>受伤来源　4.4 × 2、41.1 × 1、41.0 × 2、93.0 × 1、81.1 × 2、835.10 × 1、78.1 × 2　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<details><summary><span class="line"><b>2L8X WB77</b><strong class="dead">阵亡</strong><span>第 8 层</span><span>游戏 16:59.7</span><span>实耗 5:23.3</span><span>受伤 10 次</span></span></summary>
+<div class="body"><p>实际 3.15 倍　·　靠近障碍等原因暂停额外更新 1184 次　·　最后房型 5.1092　·　未掉血战斗房段 42/49　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:23.27%"></i></div><span>1:22.1</span><span>1:01.6</span><span>9</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:17.48%"></i></div><span>1:01.6</span><span>0:49.2</span><span>4</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:72.09%"></i></div><span>4:14.2</span><span>3:33.1</span><span>19</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:31.31%"></i></div><span>1:50.4</span><span>1:29.1</span><span>9</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:34.07%"></i></div><span>2:00.1</span><span>1:43.3</span><span>10</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:54.93%"></i></div><span>3:13.7</span><span>2:38.7</span><span>14</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:25.50%"></i></div><span>1:29.9</span><span>1:09.2</span><span>8</span></div>
+<div class="axis"><span>第 8 层</span><div class="bar"><i style="width:22.75%"></i></div><span>1:20.2</span><span>1:05.6</span><span>8</span></div>
+<p>最长战斗房段　第 6 层 5.1063（1:45.2）　·　第 3 层 5.4021（1:09.2）　·　第 4 层 5.1032（0:54.6）</p>
+<p>受伤来源　1000.22 × 1、2.19 × 3、93.0 × 1、884.0 × 1、58.0 × 4　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<h2>AI 1.1.17</h2><p>展开种子查看分层时间与掉血来源。所有进度条使用同一时长刻度。</p>
+<details><summary><span class="line"><b>P8XL 8WKW</b><strong class="win">通关</strong><span>第 10 层</span><span>游戏 16:55.8</span><span>实耗 6:32.5</span><span>受伤 10 次</span></span></summary>
+<div class="body"><p>实际 2.59 倍　·　靠近障碍等原因暂停额外更新 3488 次　·　最后房型 5.3383　·　未掉血战斗房段 43/50　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:19.72%"></i></div><span>1:09.5</span><span>0:51.8</span><span>7</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:26.32%"></i></div><span>1:32.8</span><span>1:03.5</span><span>11</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:23.25%"></i></div><span>1:22.0</span><span>0:53.0</span><span>14</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:18.99%"></i></div><span>1:07.0</span><span>0:44.4</span><span>10</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:39.35%"></i></div><span>2:18.8</span><span>2:00.1</span><span>8</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:37.05%"></i></div><span>2:10.7</span><span>1:42.4</span><span>10</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:21.48%"></i></div><span>1:15.7</span><span>0:56.9</span><span>9</span></div>
+<div class="axis"><span>第 8 层</span><div class="bar"><i style="width:25.47%"></i></div><span>1:29.8</span><span>1:08.2</span><span>7</span></div>
+<div class="axis"><span>第 10 层</span><div class="bar"><i style="width:68.11%"></i></div><span>4:00.2</span><span>3:30.3</span><span>12</span></div>
+<p>最长战斗房段　第 10 层 5.3383（1:36.0）　·　第 5 层 5.1113（1:01.1）　·　第 6 层 5.1062（0:58.8）</p>
+<p>受伤来源　261.0 × 1、287.0 × 1、87.0 × 1、304.0 × 1、67.1 × 1、43.1 × 4、101.1 × 1　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<details><summary><span class="line"><b>7S1P JQEF</b><strong class="win">通关</strong><span>第 10 层</span><span>游戏 22:48.1</span><span>实耗 6:48.1</span><span>受伤 32 次</span></span></summary>
+<div class="body"><p>实际 3.35 倍　·　靠近障碍等原因暂停额外更新 2286 次　·　最后房型 5.3380　·　未掉血战斗房段 43/54　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:22.13%"></i></div><span>1:18.0</span><span>0:52.6</span><span>8</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:34.63%"></i></div><span>2:02.1</span><span>1:36.6</span><span>12</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:42.67%"></i></div><span>2:30.5</span><span>2:01.3</span><span>14</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:30.00%"></i></div><span>1:45.8</span><span>1:29.7</span><span>9</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:48.34%"></i></div><span>2:50.5</span><span>2:19.9</span><span>10</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:52.01%"></i></div><span>3:03.4</span><span>2:42.1</span><span>10</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:49.30%"></i></div><span>2:53.8</span><span>2:22.7</span><span>10</span></div>
+<div class="axis"><span>第 8 层</span><div class="bar"><i style="width:32.26%"></i></div><span>1:53.8</span><span>1:39.1</span><span>6</span></div>
+<div class="axis"><span>第 10 层</span><div class="bar"><i style="width:69.88%"></i></div><span>4:06.4</span><span>3:53.4</span><span>7</span></div>
+<p>最长战斗房段　第 10 层 5.3380（2:10.4）　·　第 5 层 5.3353（1:27.8）　·　第 6 层 5.1064（1:11.0）</p>
+<p>受伤来源　4.4 × 1、85.0 × 1、100.0 × 5、9.0 × 9、97.0 × 8、39.0 × 1、840.0 × 1、0.0 × 1、58.0 × 3、9.4 × 2　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<details><summary><span class="line"><b>76YG FAQ8</b><strong class="dead">阵亡</strong><span>第 5 层</span><span>游戏 8:46.7</span><span>实耗 2:54.7</span><span>受伤 8 次</span></span></summary>
+<div class="body"><p>实际 3.02 倍　·　靠近障碍等原因暂停额外更新 805 次　·　最后房型 5.5064　·　未掉血战斗房段 26/30　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:21.35%"></i></div><span>1:15.3</span><span>0:55.1</span><span>8</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:14.59%"></i></div><span>0:51.4</span><span>0:34.6</span><span>8</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:34.45%"></i></div><span>2:01.5</span><span>1:21.5</span><span>15</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:42.39%"></i></div><span>2:29.5</span><span>1:49.4</span><span>14</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:31.99%"></i></div><span>1:52.8</span><span>1:41.1</span><span>6</span></div>
+<p>最长战斗房段　第 5 层 5.5064（1:05.3）　·　第 4 层 5.3397（0:57.9）　·　第 1 层 5.5164（0:29.3）</p>
+<p>受伤来源　99.0 × 1、411.1 × 1、241.0 × 1、1000.22 × 1、265.0 × 4　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<details><summary><span class="line"><b>JQJ6 P07V</b><strong class="win">通关</strong><span>第 10 层</span><span>游戏 11:11.8</span><span>实耗 4:49.7</span><span>受伤 7 次</span></span></summary>
+<div class="body"><p>实际 2.32 倍　·　靠近障碍等原因暂停额外更新 806 次　·　最后房型 5.3380　·　未掉血战斗房段 47/54　·　目标或最近危险记录中出现 55.2 的房段 0</p>
+<div class="axis head"><span>楼层</span><span></span><span>接管时间</span><span>其中战斗</span><span>进房数</span></div>
+<div class="axis"><span>第 1 层</span><div class="bar"><i style="width:21.75%"></i></div><span>1:16.7</span><span>0:48.5</span><span>7</span></div>
+<div class="axis"><span>第 2 层</span><div class="bar"><i style="width:24.97%"></i></div><span>1:28.1</span><span>1:01.1</span><span>12</span></div>
+<div class="axis"><span>第 3 层</span><div class="bar"><i style="width:13.09%"></i></div><span>0:46.2</span><span>0:26.4</span><span>9</span></div>
+<div class="axis"><span>第 4 层</span><div class="bar"><i style="width:11.27%"></i></div><span>0:39.7</span><span>0:27.6</span><span>6</span></div>
+<div class="axis"><span>第 5 层</span><div class="bar"><i style="width:15.11%"></i></div><span>0:53.3</span><span>0:34.1</span><span>8</span></div>
+<div class="axis"><span>第 6 层</span><div class="bar"><i style="width:29.76%"></i></div><span>1:44.9</span><span>0:55.1</span><span>20</span></div>
+<div class="axis"><span>第 7 层</span><div class="bar"><i style="width:15.80%"></i></div><span>0:55.7</span><span>0:32.1</span><span>10</span></div>
+<div class="axis"><span>第 8 层</span><div class="bar"><i style="width:19.60%"></i></div><span>1:09.1</span><span>0:44.6</span><span>8</span></div>
+<div class="axis"><span>第 10 层</span><div class="bar"><i style="width:31.86%"></i></div><span>1:52.3</span><span>1:30.9</span><span>10</span></div>
+<p>最长战斗房段　第 10 层 5.3380（0:54.7）　·　第 1 层 5.1018（0:36.3）　·　第 6 层 5.1062（0:22.2）</p>
+<p>受伤来源　9.0 × 4、1000.22 × 1、9.2 × 1、78.1 × 1　·　支付 0 次　·　来源不明的生命变化 0 次</p></div></details>
+<p>游戏时间取自结局计时器，超时局留空。楼层条形图仅累计 AI 接管时的逻辑帧，过场和无法输入时的时间会有差异。55.2 是本次关注的高速冲刺怪，96.0 是绕行蝇。采样可能漏掉未被选为目标或最近危险的实体。</p></main></html>

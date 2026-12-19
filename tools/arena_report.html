@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训练场战报 · Isaac Arena</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#1d302b;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1150px;margin:0 auto;padding:38px 28px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:30px;line-height:1.2;margin:4px 0 10px}small,th,p{color:#51675f}
+small{font-weight:700;letter-spacing:.09em}nav a{color:#135b49;font-weight:600;font-size:14px}
+h2{font-size:18px;margin:26px 0 12px}section{background:#fff;border:1px solid #d9dfdb;border-radius:12px;overflow:auto}
+table{width:100%;white-space:nowrap;border-spacing:0;font-size:14px;text-align:right}
+td,th{padding:11px 14px;border-bottom:1px solid #e1e6e3}th{background:#edefeb;font-size:13px;font-weight:600}
+td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+tr:last-child td{border-bottom:none}#batches tr{cursor:pointer}#batches tr:hover{background:#f0f9f1}
+#batches .selected{background:#ddf1e8;box-shadow:inset 4px 0 #087d60}
+button,select{cursor:pointer;color:inherit;font:inherit}button{border:0;background:none;text-decoration:underline;text-underline-offset:4px;padding:0;text-align:left;font-weight:600}
+select{background:#fff;padding:7px 10px;border:1px solid #ccd4ce;border-radius:6px;font-size:14px;max-width:100%}
+.good{color:#096e56}.bad{color:#ac4022}.num{font-weight:700}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+#metrics div{border-radius:10px;background:#193f39;color:#cde6dc;padding:15px 20px;font-size:13px}
+#metrics b{display:block;font-size:24px;color:#fff;margin-top:4px}
+#metrics div:first-child b{color:#93ecc3}p{font-size:13px;margin:10px 0}
+#detail{overflow-wrap:anywhere}#notes{margin-top:18px;padding-top:10px;border-top:1px solid #d2dbd6}
+@media(max-width:720px){main{padding:24px 14px}#metrics{grid-template-columns:1fr 1fr;gap:8px}#metrics div{padding:12px}#metrics b{font-size:21px}h1{font-size:26px}td,th{padding:10px}}
+</style>
+<main>
+<header><div><small>ISAAC ARENA　/　实机测试</small><h1>训练场战报</h1></div>
+<nav><a href="rounds.csv" download>下载逐场 CSV</a><a href="report.json" download>下载完整 JSON</a></nav></header>
+<h2>批次对照</h2>
+<section><table><thead><tr><th>楼层 · 房型</th><th>AI 版本</th><th>敌人 × 数量</th><th>玩家起点</th><th>档位</th><th>清房</th><th>受伤次数</th><th>无伤率</th><th>清房均值</th><th>整批实耗</th></tr></thead><tbody id="batches"></tbody></table></section>
+<p>选择批次查看明细。不同阵容、数量、布局和超时时限的成绩分开统计。</p>
+<div class="row"><h2 id="title"></h2><select id="filter" aria-label="按战斗结果筛选"><option value="all">全部场次</option><option value="hit">发生掉血</option><option value="safe">无伤清房</option><option value="failure">死亡或超时</option></select></div>
+<div id="metrics"></div><p id="detail"></p>
+<section><table><thead><tr><th>场次</th><th>结局</th><th>受伤次数</th><th>掉血（半心）</th><th>逻辑帧</th><th>游戏秒</th><th>实际秒</th><th>开局种子</th><th>掉血帧 / 来源</th></tr></thead><tbody id="rounds"></tbody></table></section>
+<div id="notes"><p>无伤率 = 无伤清房数 ÷ 全部已结束的场次。受伤按实际掉血的逻辑帧计次。死亡和超时只计入场次与损失，清房均值、中位数和 P95 仅统计成功场次。</p>
+<p>清房按每秒 30 个逻辑帧换算。逐场实际秒计战斗，整批实耗包含重开、选房、阵容重试和清场确认。表中档位为目标倍率。</p></div>
+</main>
+<script>
+const data=__BATCHES__, byId=id=>document.getElementById(id);
+const sec=n=>n==null?'—':n.toFixed(2)+' 秒';
+function add(parent,tag,value,cls=''){const el=document.createElement(tag);el.textContent=value;el.className=cls;parent.append(el);return el}
+let selected=0;
+function select(i){
+ selected=i;const b=data[i], c=b.config;
+ Array.from(byId('batches').rows).forEach((row,j)=>row.classList.toggle('selected',i===j));
+ byId('title').textContent='第 '+(i+1)+' 批　'+c.stage+' · '+c.room+'　'+c.enemies+(c.ai?'　AI '+c.ai:'');
+ const m=byId('metrics');m.replaceChildren();
+ for(const [label,value] of [['无伤清房 / 总场次',b.clean+' / '+b.n],['清房均值',sec(b.mean)],['清房中位数',sec(b.median)],['清房 P95',sec(b.p95)]]){
+  add(add(m,'div',label),'b',value)
+ }
+ byId('detail').textContent='死亡 '+b.dead+' 场　超时 '+b.timeout+' 场　超时线 '+c.limit/30+' 游戏秒　累计掉血 '+b.lost+' 个半心　开战前重试 '+b.rejected+' 次';
+ const first=b.rounds[0];
+ if(first.spawns && b.rounds.every(r=>r.pos===first.pos && r.spawns===first.spawns)){
+  add(byId('detail'),'span','　玩家起点 '+first.pos+'　敌人起点 '+first.spawns);
+ }
+ const table=byId('rounds');table.replaceChildren();const f=byId('filter').value;
+ for(const r of b.rounds){
+  const win=r.result==='clear',safe=win&&!r.hits;
+  if((f==='hit'&&!r.hits)||(f==='safe'&&!safe)||(f==='failure'&&win))continue;
+  const tr=table.insertRow();
+  add(tr,'td',r.i);add(tr,'td',safe?'无伤清房':win?'受伤清房':r.result==='dead'?'死亡':'超时',safe?'good num':'bad num');
+  for(const v of [r.hits,r.lost,r.frames,r.seconds.toFixed(2),(r.ms/1000).toFixed(2),r.run,r.losses.map(x=>x.frame+' / '+x.source).join('　')||'—'])add(tr,'td',v);
+ }
+ if(!table.rows.length)add(table.insertRow(),'td','本批没有符合条件的场次').colSpan=9
+}
+data.forEach((b,i)=>{
+ const tr=byId('batches').insertRow(),c=b.config;
+ add(tr.insertCell(),'button',(i+1)+'　'+c.stage+' · '+c.room);
+ const start=b.rounds.every(r=>r.pos===b.rounds[0].pos)?b.rounds[0].pos:'多起点';
+ for(const v of [c.ai||'—',c.enemies,start,c.speed+'×',b.clear+'/'+b.n,b.hits])add(tr,'td',v);
+ add(tr,'td',b.rate.toFixed(2)+'%',(b.rate===0?'bad':'good')+' num');add(tr,'td',sec(b.mean));add(tr,'td',sec(b.wall_ms/1000));
+ tr.onclick=()=>select(i);
+});
+byId('filter').onchange=()=>select(selected);
+select(0);
+</script>
+</html>

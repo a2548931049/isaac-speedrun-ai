@@ -84,7 +84,7 @@ end
 
 -- Only aim at an intact, stationary barrel. Another member of the same
 -- component can be visible even when the one on the path is boxed in.
-function Blast.firingSquare(s,a,tree,m,first)
+function Blast.firingSquare(s,a,tree,m,first,previous)
     local b,p=s.build,s.p
     if b.risky or b.melee or b.remote or b.wiz or b.range<132 then return nil end
     local chain=Blast.chain(s,a,first)
@@ -92,12 +92,14 @@ function Blast.firingSquare(s,a,tree,m,first)
     local steps=min(9,math.floor((b.range+18)/40))
     local exits
     for _,c in ipairs(chain) do
-        if c.kind==G.GRID_TNT and (m.ignore["tnt:"..c.i] or 0)<=s.time then
+        if c.kind==G.GRID_TNT and (not previous or previous.barrel==c.i)
+            and (m.ignore["tnt:"..c.i] or 0)<=s.time then
             for _,dir in ipairs(a.dirs) do
                 for n=3,steps do
                     local i=c.i+n*dir
                     local cell,d=a.cells[i],tree.dist[i]
                     if cell and d and not cell.trap and not cell.spikes and not tree.cost[i]
+                        and (not previous or (previous.x==cell.x and previous.y==cell.y))
                         and abs(cell.x-c.x)+abs(cell.y-c.y)==40*n then
                         local score=40*d+6*n+0.25*(abs(cell.x-p.x)+abs(cell.y-p.y))
                         local x,y=(cell.x-c.x)/(40*n),(cell.y-c.y)/(40*n)

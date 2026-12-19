@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QXSL · 墙角脱身对照</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f6;color:#162f42;font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;margin:0}
+main{max-width:1000px;margin:auto;padding:36px 22px}header{color:#4c6573;letter-spacing:.12em;font-size:13px;font-weight:bold}
+h1{font-size:clamp(24px,4vw,34px);margin:4px 0 8px}p{margin:8px 0;color:#455e70}
+.legend,.controls,h2,footer{display:flex;align-items:center;gap:15px;flex-wrap:wrap}
+.legend{margin:20px 0 15px;font-size:14px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{padding:13px 16px;border:1px solid #d7e1e5;background:white;border-radius:12px}
+h2{font-size:19px;margin:0 0 10px;justify-content:space-between}small{font-size:14px;font-weight:500}
+svg{width:100%;display:block;background:#f8fafb;border-radius:6px}
+footer{margin:11px 0 0;justify-content:space-between;gap:6px;font-size:13px;color:#456274}
+b,output{font-variant-numeric:tabular-nums;font-weight:650}b{display:block;font-size:18px;color:#183747}.bad{color:#b43725}
+.controls{margin:20px 0;gap:9px}input{flex:1;min-width:70px;accent-color:#00685e}button{font:inherit;cursor:pointer;color:#155750;border:1px solid #bcced2;border-radius:7px;background:white;padding:6px 10px}button:hover{background:#e5f3f1}output{min-width:92px;text-align:center}
+.note{font-size:14px;color:#546d7b;border-top:1px solid #d2dfe2;padding-top:14px}
+@media(max-width:650px){main{padding:15px 10px}section{gap:6px}article{padding:6px}h2{font-size:16px;gap:1px;display:grid}small,footer{font-size:12px}footer{display:grid}b{display:inline;margin-left:6px;font-size:15px}.controls{gap:5px}button{font-size:13px;padding:7px}.legend{gap:8px;font-size:12px}}
+</style>
+<main>
+<header>ISAAC SPEEDRUN AI　/　5.3321　/　离线推演 #1</header>
+<h1>追兵在石头边转向时，往哪走？</h1>
+<p>两版从同一位置出发，追兵跟着各自的走位转向。拖动滑块，查看第 24 帧之后还有多少退路。</p>
+<div class="legend">
+<span><i style="background:#008574"></i>玩家</span><span><i style="background:#be482e"></i>追兵</span>
+<span><i style="background:#f6b4a0"></i>地面残留</span><span><i style="background:#f4dc96;border-radius:2px"></i>横向预警带</span>
+</div>
+<section></section>
+<div class="controls">
+<button id="prev" aria-label="上一帧">−1</button>
+<input type="range" min="1" max="36" value="24" aria-label="模拟帧">
+<button id="next" aria-label="下一帧">+1</button><output></output>
+<button id="hit">第 24 帧</button><button id="end">末帧</button>
+</div>
+<p class="note">图中为房间右下角。虚线是追兵轨迹，实线是玩家轨迹。下方数字是从起点至当前帧的最小余量，负数表示曾进入对应范围。黄色区域是预警，并不代表光束已经发射。图中仅模拟追赶、墙体和残留，没有击杀或击退。36 帧未接触也不能算作实机清房。</p>
+</main>
+<script>
+const data={"1.1.39": [[1, 533.2172, 404.5077, 415.9386, 400.7929, 94.3375, 114.2167, 102.2077], [2, 536.8908, 402.0197, 421.7577, 400.8698, 92.1388, 114.2167, 98.4197], [3, 541.4094, 400.9139, 427.6673, 400.9093, 90.7421, 114.2167, 96.0139], [4, 545.8386, 400.9381, 433.622, 400.9298, 89.2166, 83.7421, 94.7381], [5, 550.4853, 399.4462, 439.5992, 400.902, 87.8957, 83.7421, 91.9462], [6, 555.8736, 397.4827, 445.5865, 400.7999, 87.3371, 83.7421, 88.6827], [7, 561.1097, 394.853, 451.5761, 400.5946, 86.6839, 83.7421, 84.753], [8, 565.0339, 391.2629, 457.5609, 400.246, 84.8478, 83.7421, 79.8629], [9, 569.2811, 387.6125, 463.5342, 399.7347, 83.4394, 83.7421, 74.9125], [10, 569.2811, 382.9357, 469.4838, 399.0083, 78.0833, 76.4394, 68.9357], [11, 569.2811, 377.652, 475.3921, 398.0173, 73.0723, 76.4394, 62.352], [12, 569.7821, 371.8772, 481.2375, 396.7212, 68.964, 76.4394, 55.2772], [13, 569.7821, 366.5021, 486.9994, 395.1041, 64.5845, 76.4394, 48.6021], [14, 569.2982, 361.471, 492.6573, 393.1607, 59.934, 76.4394, 42.271], [15, 567.0732, 356.7957, 498.1817, 393.1607, 54.9002, 76.4394, 36.2957], [16, 564.4369, 353.0209, 503.5098, 393.1607, 49.9611, 47.4659, 31.2209], [17, 564.4714, 349.9892, 508.622, 391.4269, 46.543, 47.4659, 26.8892], [18, 565.9506, 347.4177, 513.5578, 388.7332, 43.7231, 47.4659, 23.0177], [19, 566.5638, 345.5143, 518.3508, 385.4906, 39.6307, 47.4659, 19.8143], [20, 565.0791, 344.3342, 522.9986, 381.8864, 33.3998, 47.4659, 17.3342], [21, 561.9685, 343.6025, 527.4626, 377.9819, 25.7094, 47.4659, 15.3025], [22, 557.5977, 343.1489, 531.6574, 373.7609, 17.1248, 16.0594, 13.5489], [23, 552.2504, 342.8676, 535.4187, 369.1541, 8.2136, 12.982, 11.9676], [24, 546.1462, 342.6932, 538.4265, 364.0706, -0.2715, 9.9296, 10.4932], [25, 539.4554, 342.5851, 540.0739, 358.5322, -7.0409, 7.3733, 9.0851], [26, 532.8432, 342.5149, 539.6633, 353.0287, -10.4679, 5.8728, 7.7149], [27, 527.1856, 342.463, 537.1685, 348.3383, -11.4421, 5.5149, 6.363], [28, 521.3741, 342.4293, 533.1113, 344.9419, -11.4421, -18.4165, 5.0293], [29, 516.4077, 342.6797, 528.1098, 342.8411, -11.4421, -18.4165, 3.9797], [30, 511.3209, 343.6138, 522.6123, 341.9286, -11.5835, -18.4165, 3.6138], [31, 511.3209, 344.3378, 516.9295, 342.0984, -16.9608, -18.4165, 3.0378], [32, 511.3209, 344.8989, 516.9295, 343.5234, -17.2251, -18.4165, 2.2989], [33, 511.3209, 344.8006, 514.0044, 344.9021, -20.3145, -18.4165, 0.9006], [34, 511.3209, 342.7645, 514.0044, 343.7223, -20.3145, -27.3145, -2.4355], [35, 511.3209, 339.2265, 514.0044, 340.5563, -20.3145, -27.3145, -7.2735], [36, 511.3209, 334.5245, 514.0044, 336.2324, -20.3145, -27.3145, -13.2755]], "1.1.45": [[1, 532.536, 404.4611, 415.9386, 400.7923, 93.6551, 114.2167, 102.1611], [2, 533.2898, 401.1621, 421.7579, 400.8478, 88.5324, 114.2167, 97.5621], [3, 533.4931, 396.72, 427.6654, 400.7649, 82.9049, 114.2167, 91.82], [4, 532.3224, 392.0153, 433.6088, 400.4735, 76.0753, 75.0221, 85.8153], [5, 529.3731, 388.1774, 439.5561, 399.9457, 67.5847, 72.4836, 80.6774], [6, 525.5398, 384.4077, 445.4819, 399.1483, 58.4037, 69.2318, 75.6077], [7, 522.1196, 379.5509, 451.3513, 398.0064, 50.1352, 66.8071, 69.4509], [8, 518.65, 374.0761, 457.1126, 396.4304, 42.4719, 64.8182, 62.6761], [9, 515.258, 368.5522, 462.6984, 394.3453, 35.5474, 63.3279, 55.8522], [10, 514.3724, 363.23, 468.0613, 394.3453, 32.7932, 28.5474, 49.23], [11, 515.2178, 358.6372, 473.1345, 394.3453, 32.1912, 28.5474, 43.3372], [12, 515.7419, 353.1178, 477.827, 394.3453, 32.1912, 28.5474, 36.5178], [13, 515.4968, 347.4335, 482.0516, 394.3453, 32.1912, 28.5474, 29.5335], [14, 513.3282, 343.4805, 485.7353, 394.3453, 32.1912, 28.5474, 24.2805], [15, 510.9398, 341.8433, 488.8755, 394.3453, 32.1912, 28.5474, 21.3433], [16, 510.9398, 341.7646, 491.6064, 394.3453, 32.1912, 26.95, 19.9646], [17, 510.9398, 342.315, 494.0168, 394.3453, 31.7133, 26.5154, 19.215], [18, 510.9398, 342.7415, 496.1568, 394.3453, 30.6795, 26.123, 18.3415], [19, 510.4421, 343.2634, 498.0348, 394.3453, 29.5671, 25.448, 17.5634], [20, 510.4421, 344.18, 499.6941, 394.3453, 28.3038, 24.6047, 17.18], [21, 510.4421, 345.0672, 501.163, 394.3453, 27.1442, 23.7909, 16.7672], [22, 510.4421, 346.2279, 502.4655, 394.3453, 25.7741, 19.004, 16.6279], [23, 510.4421, 347.2969, 503.6182, 394.3453, 24.5407, 17.9547, 16.3969], [24, 510.4421, 348.5792, 504.637, 394.3453, 23.1328, 16.6973, 16.3792], [25, 510.4421, 349.573, 505.5322, 394.3453, 22.0407, 15.7237, 16.073], [26, 510.4421, 350.5177, 506.3137, 391.364, 18.0544, 14.7991, 15.7177], [27, 510.7921, 351.3129, 507.0379, 391.364, 17.2266, 14.0966, 15.2129], [28, 512.4775, 351.0892, 507.8015, 391.364, 17.2266, 10.2266, 13.6892], [29, 515.594, 351.5398, 508.7594, 391.364, 17.2266, 10.2266, 12.8398], [30, 519.4362, 351.8322, 510.0206, 388.4678, 14.8261, 10.2266, 11.8322], [31, 522.9471, 352.0487, 511.6546, 388.4678, 14.8261, 10.2266, 10.7487], [32, 527.5623, 352.4537, 513.6838, 385.7235, 13.0485, 10.2266, 9.8537], [33, 532.9235, 353.4296, 516.2339, 381.7742, 9.8932, 10.2266, 9.5296], [34, 538.9511, 353.7462, 519.3979, 377.4689, 7.7424, 2.8932, 8.5462], [35, 545.3486, 353.1703, 523.1698, 373.2658, 6.9287, 2.8932, 6.6703], [36, 552.1783, 353.1163, 527.5196, 369.4527, 6.5792, 2.8932, 5.3163]]};
+const select=q=>document.querySelector(q), range=select('input');
+const teal='#008574', red='#be482e', gray='#66808e';
+function circle(x,y,r,c,more=''){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" '+more+'/>'}
+function board([version,rows],count){
+ const [,x,y,u,v,body,pool,warning]=rows[count-1];
+ let shapes='<rect x="360" y="'+(272+1.3*count-29)+'" width="220" height="58" fill="#f9e9b6"/>';
+ for (const [cx,cy] of [[400,200],[360,200],[480,280],[480,320],[480,360],[360,360]])
+  shapes+='<rect x="'+(cx-20)+'" y="'+(cy-20)+'" width="40" height="40" rx="2" fill="#bdcbd1" stroke="#8197a3" stroke-width="0.7"/>';
+ const stain=(a,b)=>circle(a,b,20,'#ef8162','fill-opacity=".24" stroke="#d8795c" stroke-width=".6"');
+ shapes+=stain(386.3,400.7);
+ for(let i=3;i<=count;i+=6) shapes+=stain(rows[i-1][3],rows[i-1][4]);
+ function path(k,origin,color){
+  const points=origin+' '+rows.slice(0,count).map(r=>r[k]+','+r[k+1]).join(' ');
+  return '<polyline fill="none" points="'+points+'" stroke="'+color+'" stroke-width="2.3" stroke-linejoin="round" '+(k===3?'stroke-dasharray="4 2"':'')+'/>';
+ }
+ shapes+=path(3,'410.3,400.7',red)+path(1,'530.4,406.5',teal);
+ shapes+='<path d="M580 220 V420 H360" fill="none" stroke="'+gray+'" stroke-width="3"/>';
+ shapes+=circle(u,v,13,red,'stroke="white" stroke-width="1"')+circle(x,y,10,teal,'stroke="white" stroke-width="1"');
+ const status=body<0||pool<0?'已接触':warning<0?'进入预警带':'尚未接触';
+ const labels=['身体','残留','预警带'].map((label,i)=>{
+  const gap=[body,pool,warning][i];
+  return '<span>'+label+'<b class="'+(gap<0?'bad':'')+'">'+gap.toFixed(1)+'</b></span>';
+ });
+ return '<article><h2>'+version+'<small class="'+(status==='尚未接触'?'':'bad')+'">'+status+'</small></h2><svg viewBox="360 220 224 204" aria-label="'+version+' 走位图">'+shapes+'</svg><footer>'+labels.join('')+'</footer></article>';
+}
+function show(n){
+ range.value=n;
+ const t=Number(range.value);
+ select('output').value='第 '+t+' / 36 帧';
+ select('section').innerHTML=Object.entries(data).map(entry=>board(entry,t)).join('');
+}
+range.oninput=()=>show(range.value);
+select('#prev').onclick=()=>show(+range.value-1);
+select('#next').onclick=()=>show(+range.value+1);
+select('#hit').onclick=()=>show(24);
+select('#end').onclick=()=>show(36);
+show(24);
+</script>
+</html>

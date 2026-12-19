@@ -1,0 +1,12 @@
+﻿group,pairs,clean_before,clean_after,unresolved,lost,gained,changed,gap_down,gap_up,max_gap_drop
+approach,144,144,144,0,0,0,2,2,0,0.1635
+cases,342,214,214,128,0,0,0,0,0,0
+crossfire,264,260,260,4,0,0,18,0,10,0
+fire,168,116,116,52,0,0,0,0,0,0
+opening,150,150,150,0,0,0,26,16,8,4.3818
+orbit,144,144,144,0,0,0,0,0,0,0
+pursuit,96,96,96,0,0,0,12,6,6,2.335
+retreat,48,48,48,0,0,0,0,0,0,0
+rush,78,64,64,14,0,0,2,0,0,0
+waves,72,72,72,0,0,0,0,0,0,0
+windows,168,168,168,0,0,0,6,0,6,0

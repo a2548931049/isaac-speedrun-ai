@@ -190,7 +190,8 @@ function R.pickup(pick, s, player, cfg, detour)
     elseif v == K.PICKUP_CHEST or v == K.PICKUP_WOODENCHEST or v == K.PICKUP_REDCHEST
         or v == K.PICKUP_LOCKEDCHEST or v == K.PICKUP_OLDCHEST or v == K.PICKUP_MOMSCHEST then
         if sub == ChestSubType.CHEST_OPENED or not free then return nil end
-        if v==K.PICKUP_REDCHEST and s.build.fragile and not s.mantle then return nil end
+        if v==K.PICKUP_REDCHEST and not s.mantle and
+            (s.build.fragile or (cfg.route=="fast" and not s.build.immune)) then return nil end
         if (v == K.PICKUP_LOCKEDCHEST or v == K.PICKUP_OLDCHEST) and not player:HasGoldenKey()
             and not player:HasTrinket(T.TRINKET_PAPER_CLIP)
             and player:GetNumKeys() <= (s.reserveKeys or (s.stage <= 6 and 1 or 0)) then return nil end

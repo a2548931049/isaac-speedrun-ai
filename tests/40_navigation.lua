@@ -26,6 +26,53 @@ local function bossDoor(r,l)
 end
 
 do
+    local angel=dofile(TEST_ROOT.."/bench/angel.lua")
+    local quality=world.quality
+    world.quality={}
+    for _,seed in ipairs({1,2,3,4,7,38,67,79,98,135,148,167,188}) do
+        local row=angel(seed)
+        check("Reach an angel item through exactly one affordable lock, or leave without keys #"..seed,row.clear)
+    end
+    world.quality=quality
+    local ai,p,r,l=setup()
+    bossDoor(r,l)
+    p.keys=2
+    wall(r,8,G.GRID_WALL)
+    check("A real wall never accepts a key",run(ai,8).action~="unlock")
+end
+
+-- 2BZB RRR9, fourth floor. Both plates require more than a single
+-- straight crossing. Enter from all four directions at different speeds.
+local islands=dofile(TEST_ROOT.."/bench/islands.lua")
+for seed=1,16 do
+    local row=islands(seed)
+    check("Reach both island plates "..seed,row.plates==2 and row.clear and row.damage==0)
+end
+
+-- DV17 YXX7. A Broken Gaping Maw has no grid collision of its own,
+-- but Isaac cannot stand at its centre between two spike tiles.
+do
+    local ai,p,r=setup()
+    p.Position,r.clear=Vector(160,280),false
+    local mouth=fakeEntity(E.ENTITY_BROKEN_GAPING_MAW,240,280)
+    mouth.IsActiveEnemy=function() return false end
+    world.entities={mouth}
+    r:put(7,4,G.GRID_PRESSURE_PLATE,0,0)
+    for _,x in ipairs({4,6}) do
+        r:put(x,4,G.GRID_SPIKES_ONOFF,0,1)
+        local c=r.grids[4*r.w+x]
+        c.Timeout,c.ToSpikes=50,function(self) return self end
+    end
+    run(ai,4)
+    local costs=include("speedrun_ai.objectives").costs
+    local cost=costs(ai.frame,ai.arena)
+    check("Exclude occupied spike landing",cost[65]==1000 and not ai.mem.cross)
+    mouth.EntityCollisionClass=EntityCollisionClass.ENTCOLL_NONE
+    run(ai,1)
+    check("Allow the landing after collision is gone",not costs(ai.frame,ai.arena)[65])
+end
+
+do
     local ai,p,r,l=setup()
     bossDoor(r,l)
     wall(r,8)

@@ -2,6 +2,7 @@
 -- independent expected pedestal, including mirrored approaches at four speeds.
 local Pilot=include("speedrun_ai.pilot")
 local cfg=include("speedrun_ai.config")
+cfg.allowDevilDeals=true -- The deal fixtures exercise the opt-in trade policy.
 local move=dofile(TEST_ROOT.."/bench/movement.lua")
 local C=CollectibleType
 -- Preferred item, fixture quality, alternative, quality, starting inventory.

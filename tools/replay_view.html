@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>受伤前的走位对照 · Isaac Speedrun AI</title>
+<style>
+:root{color-scheme:light;--bg:#f3f5f0;--paper:#fff;--ink:#14332e;--muted:#53675f;--line:#d5e1d9;--live:#4b5564;--base:#b16e10;--next:#047963;--red:#c43d3d;--rock:#c1ccc3;--wall:#e1e8e3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:32px auto;padding:0 22px}h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,36px)}h2{font-size:19px}small,.sub,footer{color:var(--muted);font-size:13px}
+header{display:flex;justify-content:space-between;gap:15px;align-items:end;flex-wrap:wrap;margin-bottom:18px}
+.tag{font-size:12px;font-weight:600;color:var(--next);letter-spacing:.13em}
+.controls{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin:12px 0}
+select,button{min-width:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit;padding:9px 13px;border-radius:8px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+section,aside{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:18px;min-width:0}
+svg{display:block;width:100%;height:auto;overflow:hidden;background:var(--bg);border-radius:9px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.legend{display:flex;gap:15px;flex-wrap:wrap;margin:0 0 13px;font-size:13px}
+.live{color:var(--live)}.base{color:var(--base)}.new{color:var(--next)}.risk{color:var(--red)}
+label{font-weight:600}input{display:block;accent-color:var(--next);width:100%;margin:9px 0 0}
+.scrub{margin:12px 0 8px}.score{margin:15px 0 10px;font-weight:650;font-size:24px}dd,dt{margin:0}
+dl{display:grid;grid-template-columns:auto auto;gap:8px;margin:16px 0;font-size:14px}
+dd{text-align:right;overflow-wrap:anywhere}dt{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:8px 2px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}th{font-size:12px;font-weight:500}
+aside p{margin-top:12px}footer{padding:18px 1px 25px}footer p+p{margin-top:5px}
+[hidden]{display:none!important}
+@media(max-width:790px){main{margin:14px auto;padding:0 12px}.panel{grid-template-columns:minmax(0,1fr);gap:9px}section,aside{padding:13px}.controls{grid-template-columns:1fr 1fr}select{grid-column:span 2}.score{margin-top:6px}header{gap:6px}.legend{gap:8px 13px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101a19;--paper:#1f2b28;--ink:#e8f1ea;--muted:#adc2b8;--line:#40524c;--live:#b5c2d6;--base:#f2b34f;--next:#56ddbd;--red:#ff7b76;--rock:#384f49;--wall:#2e413c}}
+</style>
+<main>
+<header><div><div class="tag">ISAAC SPEEDRUN AI　/　逐帧复查</div><h1>受伤前的走位对照</h1></div><p id="summary" class="sub"></p></header>
+<div class="controls"><select aria-label="选择事件" id="cases"></select>
+<button id="prev" type="button">上一段</button><button id="next" type="button">下一段</button></div>
+<div class="panel" id="panel">
+<section>
+<div class="legend"><span class="live">× 实机位置</span><span class="base">◆ 基线模拟</span><span class="new">● 候选模拟</span><span class="risk">◎ 受伤来源</span></div>
+<svg id="map" role="img" aria-label="房间中的位置与移动轨迹"></svg>
+<div class="row scrub"><label for="step" id="tick"></label><small id="distance"></small></div>
+<input id="step" type="range" min="0" step="1" value="0">
+<p class="sub" id="explain"></p>
+</section>
+<aside>
+<h2 id="seed"></h2><div class="score" id="verdict" aria-live="polite"></div>
+<dl><dt>原事件序号</dt><dd id="order"></dd><dt>受伤来源</dt><dd id="cause"></dd><dt>片段长度</dt><dd id="length"></dd></dl>
+<table><thead><tr><th>位置偏差</th><th>本帧</th><th>末帧</th></tr></thead>
+<tbody><tr><td class="base">基线</td><td id="bd"></td><td id="be"></td></tr>
+<tr><td class="new">候选</td><td id="nd"></td><td id="ne"></td></tr></tbody></table>
+<dl><dt>基线最小间距</dt><dd id="bg"></dd><dt>候选最小间距</dt><dd id="ng"></dd><dt>出手机会</dt><dd id="shots"></dd></dl>
+<p class="sub">位置偏差是到同时刻实机位置的距离。最小间距按受伤来源计，负数代表几何重叠，单位为游戏坐标。</p>
+</aside>
+</div>
+<footer><p id="version"></p>
+<p>两个版本从相同实机状态开始，玩家按各自的输入移动。敌人和攻击沿记录轨迹前进，后续出手可能随真实走位改变。接触减少只描述这些短段。</p>
+<p>只在基线复现原来源且候选避开所有计分危险时标记“已避开”。原片段的活跃时段、半径和墙面滑动仍有模拟误差。</p></footer>
+</main>
+<script id="record" type="application/json">__REPLAY_JSON__</script>
+<script>
+(() => {
+const id=k=>document.getElementById(k), text=(k,t)=>id(k).textContent=t
+const data=JSON.parse(id("record").textContent), list=data.scenes, summary=data.summary
+const map=id("map"),slider=id("step"),selector=id("cases")
+const colors=["var(--live)","var(--base)","var(--next)"]
+const kind={body:"身体碰撞",pool:"地面残留",shot:"弹体",beam:"光束",strike:"光柱"}
+text("summary",summary.seeds+" 个种子　·　"+summary.eligible+" / "+summary.events+" 段可评估　·　基线复现 "+summary.old_source+" 段　·　模拟避开 "+summary.resolved+" 段")
+text("version","决策指纹　基线 "+data.base+"　/　候选 "+data.candidate)
+if(!list.length){id("panel").hidden=true;selector.parentElement.hidden=true;return}
+function label(r){
+ if(r.regression)return "新增接触"
+ if(r.resolved)return "已避开"
+ if(!r.old_source)return "基线未复现"
+ if(!r.new_source)return "仍有其他接触"
+ return "仍然接触"
+}
+for(const [i,item] of list.entries()){
+ const r=item.result,o=document.createElement("option")
+ o.value=i
+ o.textContent=r.seed+"　t"+r.tick+"　"+kind[r.kind]+" "+r.source+"　"+label(r)
+ selector.append(o)
+}
+let current
+const node=(name,attrs)=>{
+ const e=document.createElementNS("http://www.w3.org/2000/svg",name)
+ for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v))
+ map.append(e)
+ return e
+}
+function draw(){
+ const r=current.result,paths=current.paths,frame=Number(slider.value),n=r.frames
+ const w=current.width,rows=current.grid.length/w
+ const points=paths.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+ const start=paths[0][0]
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys)
+ const cx=(minX+maxX)/2,cy=(minY+maxY)/2
+ const fullWidth=40*w,fullHeight=40*rows
+ const width=Math.min(fullWidth,Math.max(230,maxX-minX+142,1.42*(maxY-minY+108)))
+ const height=Math.min(fullHeight,Math.max(157,maxY-minY+108,width*0.6))
+ const left=Math.max(20,Math.min(cx-width/2,20+fullWidth-width))
+ const top=Math.max(100,Math.min(cy-height/2,100+fullHeight-height))
+ map.setAttribute("viewBox",[left,top,width,height].join(" "))
+ map.replaceChildren()
+ for(let i=0;i<current.grid.length;i++){
+  const k=current.grid[i],x=20+(i%w)*40,y=100+Math.floor(i/w)*40
+  if(x+40<left||x>left+width||y+40<top||y>top+height)continue
+  node("rect",{x,y,width:40,height:40,fill:k==="#"?"var(--wall)":k==="x"?"var(--rock)":k==="s"?"var(--red)":"none",
+      "fill-opacity":k==="s"?0.3:1,stroke:"var(--line)","stroke-opacity":.65,"stroke-width":.45})
+ }
+ function zone(z){
+  const [x,y,rad,kind,dx,dy,source]=z,color=source?"var(--red)":"var(--muted)"
+  if(kind==="beam"){
+    node("line",{x1:x,y1:y,x2:x+dx,y2:y+dy,stroke:color,"stroke-width":rad*2,"stroke-linecap":"round",opacity:.16})
+    node("line",{x1:x,y1:y,x2:x+dx,y2:y+dy,stroke:color,"stroke-width":1.1,opacity:.85})
+  }else node("circle",{cx:x,cy:y,r:rad,stroke:color,"stroke-width":source?1.4:.7,fill:color,"fill-opacity":source?.19:.09,opacity:source?1:.65})
+  if(source&&!dx&&!dy)node("circle",{cx:x,cy:y,r:rad+current.radius,stroke:color,"stroke-width":.9,"stroke-dasharray":"3 2",fill:"none"})
+ }
+ current.threats[frame].forEach(zone)
+ node("circle",{cx:start[0],cy:start[1],r:3.7,fill:"var(--paper)",stroke:"var(--ink)","stroke-width":1.2})
+ for(const k of [0,1,2]){
+  const coords=paths[k].map(p=>p.join(","))
+  node("polyline",{points:coords.join(" "),stroke:colors[k],"stroke-width":1.4,opacity:.18,fill:"none"})
+  node("polyline",{points:coords.slice(0,frame+1).join(" "),stroke:colors[k],"stroke-width":[3,2.3,2.1][k],"stroke-dasharray":k===1?"4 3":"none",fill:"none","stroke-linejoin":"round","stroke-linecap":"round"})
+ }
+ for(const k of [0,1,2]){
+  const [x,y]=paths[k][frame]
+  const a={stroke:colors[k],"stroke-width":1.6,fill:"var(--paper)"}
+  if(k===0)node("path",{...a,d:"M"+(x-4)+" "+(y-4)+"l8 8m0 -8l-8 8",fill:"none","stroke-width":2.2})
+  if(k===1)node("path",{...a,d:"M"+x+" "+(y-5)+"l5 5-5 5-5-5Z",fill:"none"})
+  if(k===2)node("circle",{...a,cx:x,cy:y,r:3,fill:colors[k]})
+ }
+ const error=(k,t)=>Math.hypot(paths[k][t][0]-paths[0][t][0],paths[k][t][1]-paths[0][t][1]).toFixed(1)
+ text("bd",error(1,frame));text("nd",error(2,frame))
+ text("tick","逻辑帧 t"+(r.tick-n+frame))
+ text("distance",frame===n?"实机受伤帧":"距实机受伤 "+(n-frame)+" 帧")
+ text("explain",frame===n?"末帧只标出已确认的受伤来源。":"浅色轨迹为后续位置，灰色区域为当帧已观测威胁。")
+ map.setAttribute("aria-label",r.seed+"，"+id("tick").textContent+"，基线位置偏差 "+error(1,frame)+"，候选位置偏差 "+error(2,frame))
+}
+function choose(i){
+ current=list[i]
+ const r=current.result
+ selector.value=i;slider.max=r.frames;slider.value=r.frames
+ id("prev").disabled=i===0;id("next").disabled=i===list.length-1
+ text("seed",r.seed);text("order",r.event);text("cause",kind[r.kind]+" "+r.source);text("length",r.frames+" 帧")
+ text("verdict",label(r));id("verdict").className="score "+(r.resolved?"new":r.regression?"risk":"")
+ text("be",r.old_end_error.toFixed(1));text("ne",r.new_end_error.toFixed(1))
+ text("bg",r.old_gap.toFixed(2));text("ng",r.new_gap.toFixed(2));text("shots",r.old_shots+" → "+r.new_shots)
+ draw()
+}
+selector.onchange=()=>choose(Number(selector.value))
+id("prev").onclick=()=>choose(Number(selector.value)-1)
+id("next").onclick=()=>choose(Number(selector.value)+1)
+slider.oninput=draw
+choose(Math.max(0,list.findIndex(s=>s.result.kind==="beam")))
+})()
+</script>
+</html>

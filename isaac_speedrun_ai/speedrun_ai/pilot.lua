@@ -7,6 +7,7 @@ local Objectives = include("speedrun_ai.objectives")
 local Resources = include("speedrun_ai.resources")
 local Blast = include("speedrun_ai.blast")
 local Patrol = include("speedrun_ai.patrol")
+local Crossing = include("speedrun_ai.crossing")
 local Pilot = {}
 Pilot.__index = Pilot
 local abs, min, max = math.abs, math.min, math.max
@@ -88,6 +89,11 @@ local function travel(self,s,room,player,cost)
     end
     if m.escape then Objectives.retreat(s,a,m,cost) end
     local g = m.goal
+    if g and g.type=="timedBend" then
+        local input=Crossing.drive(s,g)
+        if input then return input end
+        g,m.goal,m.refresh=nil,nil,0
+    end
     if g and g.type == "pickup" then
         local live = false
         for _,p in ipairs(s.loot) do
@@ -107,6 +113,10 @@ local function travel(self,s,room,player,cost)
         m.planAt,m.progress,m.stuck = s.time+1,s.time,0
         if s.urgent then return Motion.combat(s,a,m,cost,cfg) end
         return {action="waitSpikes"}
+    end
+    if g.type=="timedBend" then
+        m.stuck,m.watch,m.key=0,nil,g.key
+        return Crossing.drive(s,g)
     end
     if g.type == "use" then
         if s.time < m.nextUse then return {action="wait"} end
@@ -145,7 +155,9 @@ local function travel(self,s,room,player,cost)
         local x,y = g.rockX-s.p.x,g.rockY-s.p.y
         if abs(x) >= abs(y) then x,y=x<0 and -1 or 1,0 else x,y=0,y<0 and -1 or 1 end
         if s.build.charge>0 and s.time%(s.build.charge+2)==0 then x,y=0,0 end
-        return {action=g.action,sx=x,sy=y}
+        local mx,my
+        if not g.barrel and not g.ranged then mx,my=Motion.follow(s,a,m,g,cfg,cost) end
+        return {action=g.action,sx=x,sy=y,mx=mx,my=my}
     end
     local mx,my = Motion.follow(s,a,m,g,cfg,cost)
     return {action=g.action,mx=mx,my=my,reason=g.reason}
@@ -193,11 +205,21 @@ function Pilot:tick(game, player)
     if cfg.logDecisions then s.health=player:GetHearts()+player:GetSoulHearts() end
     self.frame = s
     s.greed = game:IsGreedMode()
+    -- Spending the last key changes the budget before the periodic grid
+    -- refresh. Recheck the actual lock before choosing an exit or a second key.
+    if m.goal and m.goal.lockIndex then
+        local i=m.goal.lockIndex
+        local grid=room:GetGridEntity(i)
+        if not grid or grid:GetType()~=GridEntityType.GRID_LOCK or room:GetGridCollision(i)==0 then
+            m.goal,m.refresh=nil,0
+        end
+    end
     if not self.arena or self.arena.flying ~= s.build.flying or s.time >= m.refresh then
         self.arena = Arena.new(room,s.build.flying)
         m.refresh = s.time + (s.fight and 13 or 8)
         m.planAt = 0
     end
+    Crossing.observeClear(s,self.arena,room,m)
     local cost = Objectives.costs(s,self.arena)
     if #s.patrols>0 then Patrol.prepare(s,self.arena,m,cost) end
     motionHistory(m,s)

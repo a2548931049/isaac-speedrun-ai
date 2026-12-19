@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <name>Isaac Training</name>
+    <directory>IsaacTraining</directory>
+    <description>Single-player training clock for Repentance. F9 toggles extra updates. F10 cycles the configured rates. Starts off in every run.</description>
+    <version>0.1.1</version>
+    <visibility>Private</visibility>
+    <tag id="Lua"/>
+</metadata>

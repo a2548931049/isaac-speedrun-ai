@@ -1,0 +1,21 @@
+﻿case,version,speed,room,stage,player,spawns,console,sha256,testedTicks,consoleReady,fixedAfterConsole,firstFire,kit_file,engine_trial
+host-edge,1.1.27,7,1.19,4,"238,266","358,262",arena 4 1.19 27x1 3 7 30,b2de1d947be32268a72642371e28cd3acbb97cd27ee996013dc174b47160c41b,120,True,False,none,host-edge-1.1.27-7x.zip,not_run
+host-edge,1.1.27,1,1.19,4,"238,266","358,262",arena 4 1.19 27x1 3 1 30,1497fd98962d7950e1e588f9ffaff72b89bba5e2fd522ab1385dec7cec56c79a,120,True,False,none,host-edge-1.1.27-1x.zip,not_run
+host-edge,1.1.28,7,1.19,4,"238,266","358,262",arena 4 1.19 27x1 3 7 30,b1d2e1c029dbf6e96127890c903460d2de1f7d99793dea6d530b745e4a3247d7,120,True,False,none,host-edge-1.1.28-7x.zip,not_run
+host-edge,1.1.28,1,1.19,4,"238,266","358,262",arena 4 1.19 27x1 3 1 30,4a8e2e4d94308be41cf466b17da2fc5b2d0f709c7d4e0392ee3d14e76200035c,120,True,False,none,host-edge-1.1.28-1x.zip,not_run
+host-pit,1.1.27,7,1.89,4,"240,400","320,320",arena 4 1.89 27x1 3 7 30,4bdaf81fd8321a03429d39f66bd4aeed563e3ee884c0ca66bbdadf82cbc326c9,120,True,False,none,host-pit-1.1.27-7x.zip,not_run
+host-pit,1.1.27,1,1.89,4,"240,400","320,320",arena 4 1.89 27x1 3 1 30,835ba72e563451aae9e1ca4866e7896a8509b39b7298f1b093db9ca6469e99e6,120,True,False,none,host-pit-1.1.27-1x.zip,not_run
+host-pit,1.1.28,7,1.89,4,"240,400","320,320",arena 4 1.89 27x1 3 7 30,46811ef0bc2065c91d9add00671602c7120d3e7073d3e076d2718bd9bc138ec5,120,True,False,none,host-pit-1.1.28-7x.zip,not_run
+host-pit,1.1.28,1,1.89,4,"240,400","320,320",arena 4 1.89 27x1 3 1 30,b99bcf4524e9746094e67b5f289b65f1d843818237f5ad95011a073a44bddc37,120,True,False,none,host-pit-1.1.28-1x.zip,not_run
+worm-center,1.1.27,7,1.187,8b,"192,280","320,280",arena 8b 1.187 221x1 3 7 30,ad1f558d0f0d59fc10c6e39665c6fc51a91ca34e7ea53ffbba487a3db1bc3d9a,120,True,False,none,worm-center-1.1.27-7x.zip,not_run
+worm-center,1.1.27,1,1.187,8b,"192,280","320,280",arena 8b 1.187 221x1 3 1 30,b421020f8dfafdc6378c21110a9d51aec5a4f79bb859e9e7656cc83c48a44eca,120,True,False,none,worm-center-1.1.27-1x.zip,not_run
+worm-center,1.1.28,7,1.187,8b,"192,280","320,280",arena 8b 1.187 221x1 3 7 30,a5f65101d8358eca1fccf72c7c56208ccdef729bd062c5c92d84836c870c6be9,1,True,False,1,worm-center-1.1.28-7x.zip,not_run
+worm-center,1.1.28,1,1.187,8b,"192,280","320,280",arena 8b 1.187 221x1 3 1 30,074bc4f92daf75fadc9d7597b499714d07d60625b0b23057107bbcbde4928651,1,True,False,1,worm-center-1.1.28-1x.zip,not_run
+worm-edge,1.1.27,7,1.188,7b,"208,281","80,280",arena 7b 1.188 221x1 3 7 30,1bfb4d3afa3def5e601522b3028ff46a726ee869780bfa968332b4b80022cc1c,120,True,False,none,worm-edge-1.1.27-7x.zip,not_run
+worm-edge,1.1.27,1,1.188,7b,"208,281","80,280",arena 7b 1.188 221x1 3 1 30,1f013dce63fb5ffc84a626075afba81bd5a55e629df3f7a8d8f3dff47c0937c2,120,True,False,none,worm-edge-1.1.27-1x.zip,not_run
+worm-edge,1.1.28,7,1.188,7b,"208,281","80,280",arena 7b 1.188 221x1 3 7 30,5700aa3a43fbc6646b399b55fecad2de096c09069a9ba86cea4933b9133d15a9,1,True,False,1,worm-edge-1.1.28-7x.zip,not_run
+worm-edge,1.1.28,1,1.188,7b,"208,281","80,280",arena 7b 1.188 221x1 3 1 30,adfdbad871ff481fb865b23a6c37c671f4cf6d8e8b09c6600ffcb7ad41b51cb7,1,True,False,1,worm-edge-1.1.28-1x.zip,not_run
+gush,1.1.27,7,1.1298,5b,"190,370","320,360 320,200",arena 5b 1.1298 309x2 3 7 30,26405445cb79540a622d233386b516c7bb0a05b9da432ea1e185c3d951bca3fe,0,True,False,n/a,gush-1.1.27-7x.zip,not_run
+gush,1.1.27,1,1.1298,5b,"190,370","320,360 320,200",arena 5b 1.1298 309x2 3 1 30,e14da36fa100e7d4ec7ebb91f624a877448b518e6f8811a8f4e0de34c9147a50,0,True,False,n/a,gush-1.1.27-1x.zip,not_run
+gush,1.1.28,7,1.1298,5b,"190,370","320,360 320,200",arena 5b 1.1298 309x2 3 7 30,64ed4956ed74ad4e567a01acfa81b11aeffc6100cda10287d1bfee8fedc4e816,0,True,False,n/a,gush-1.1.28-7x.zip,not_run
+gush,1.1.28,1,1.1298,5b,"190,370","320,360 320,200",arena 5b 1.1298 309x2 3 1 30,6e99c7c75b39ab222b7f4920e32e04fbfd3693d38d46a25729594b120d90a6ec,0,True,False,n/a,gush-1.1.28-1x.zip,not_run

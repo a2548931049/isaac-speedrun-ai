@@ -72,6 +72,11 @@ local function terrain(pilot)
         if a.cells[i] then cells[i+1]="f" end
     end
     write("Grid t%d width=%d origin=%.0f,%.0f cells=%s",s.time,a.width,a.x0,a.y0,table.concat(cells))
+    if s.roomType==RoomType.ROOM_ANGEL then
+        local locks={}
+        for _,c in ipairs(a.locks) do locks[#locks+1]=c.i..(c.wall and "w" or "s") end
+        write("Locks t%d count=%d cells=%s",s.time,#locks,table.concat(locks,","))
+    end
 end
 
 -- The nearest entity may be a projectile even while a more distant
@@ -96,7 +101,8 @@ local function remember(s,c,m)
     local warnings={}
     for _,h in ipairs(s.hazards) do
         if h.hazard=="beam" or h.hazard=="landing" then
-            warnings[#warnings+1]=("%s:%s,%.0f,%.0f,%d"):format(h.hazard,h.sourceId or h.id or 0,
+            -- Projected impacts can be a fractional number of ticks away.
+            warnings[#warnings+1]=("%s:%s,%.0f,%.0f,%g"):format(h.hazard,h.sourceId or h.id or 0,
                 h.x,h.y,h.safeFor or 0)
         end
     end

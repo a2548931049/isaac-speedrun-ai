@@ -178,13 +178,37 @@ local function simulate(scene,seed,trace,legacy,gear,volley,shopper)
             local h=foe(E.ENTITY_HORF,320,y,10)
             if (seed-1)//4%2==1 then h.rate,h.offset=45,seed*3+y end
         end
-    elseif scene=="shell" then
-        -- A single covered enemy, observed on floor 3 of 9MG0 STXY.
-        -- It waits for a clear lane and closes again after a short window.
-        limit=240
-        p.Position=Vector(394+rand()*12,287)
-        for i=6,10,2 do rock(i,4) end
-        local e=foe(E.ENTITY_HOST,195,287,3.5)
+    elseif scene=="shell" or scene=="host-edge" then
+        local e
+        if scene=="shell" then
+            -- A single covered enemy, observed on floor 3 of 9MG0 STXY.
+            limit=240
+            p.Position=Vector(394+rand()*12,287)
+            for i=6,10,2 do rock(i,4) end
+            e=foe(E.ENTITY_HOST,195,287,3.5)
+        else
+            -- KFJF NEYQ, t8601. Mirror both axes and vary speed and approach.
+            -- In the observed left aisle y=279 failed CheckLine, y=280 passed.
+            local n=seed-1
+            local sx,sy=n%2==0 and 1 or -1,n//2%2==0 and 1 or -1
+            p.MoveSpeed=({1.4,1,0.75,1.75})[1+n//4%4]
+            p.Position=Vector(320-82*sx,280-(n//16%2==0 and 14 or 1)*sy)
+            for _,j in ipairs({2,3,4,5,6}) do
+                rock(4,j) rock(10,j)
+                if j~=4 then rock(7,j) end
+                if j==2 or j==6 then rock(6,j) rock(8,j) end
+            end
+            e=foe(E.ENTITY_HOST,320+38*sx,280-18*sy,14)
+            e.edge=function(v) return (v.X-320)*sx<=-40 and (v.Y-280)*sy<0 end
+        end
+        function r:CheckLine(a,b,mode)
+            assert(mode==0 and a.X==e.Position.X and a.Y==e.Position.Y)
+            if e.edge and e.edge(b) then return false end
+            for k=1,15 do
+                if not free(self,a.X+(b.X-a.X)*k/16,a.Y+(b.Y-a.Y)*k/16,2) then return false end
+            end
+            return true
+        end
         e.CollisionDamage,e.open=0,0
         e.IsVulnerableEnemy=function(self) return self.open>0 end
     elseif scene=="swarm" then
@@ -213,12 +237,12 @@ local function simulate(scene,seed,trace,legacy,gear,volley,shopper)
             local u,v=e.Position.X,e.Position.Y
             local dx,dy=x-u,y-v
             if e.Type==E.ENTITY_HOST then
-                local visible=dx*dx+dy*dy<170^2
-                for k=1,15 do
-                    if not free(r,u+dx*k/16,v+dy*k/16,2) then visible=false break end
+                if e.open>0 then
+                    e.open=e.open-1
+                    if e.open==0 and e.edge then e.ready=t+45 end
+                elseif t>=(e.ready or 1) and dx*dx+dy*dy<170^2 and r:CheckLine(e.Position,p.Position,0) then
+                    e.open=e.edge and 50 or 26
                 end
-                if e.open>0 then e.open=e.open-1
-                elseif visible then e.open=26 end
             end
             if e.speed then
                 local d=max(1,sqrt(dx*dx+dy*dy))
@@ -324,12 +348,38 @@ local sky=dofile(TEST_ROOT.."/bench/sky.lua")
 local twin=dofile(TEST_ROOT.."/bench/twin.lua")
 local escape=dofile(TEST_ROOT.."/bench/escape.lua")
 local blocked=dofile(TEST_ROOT.."/bench/blocked.lua")
+local islands=dofile(TEST_ROOT.."/bench/islands.lua")
+local bends=dofile(TEST_ROOT.."/bench/bends.lua")
+local gallery=dofile(TEST_ROOT.."/bench/gallery.lua")
+local gush=dofile(TEST_ROOT.."/bench/gush.lua")
+local worm=dofile(TEST_ROOT.."/bench/worm.lua")
+local steering=dofile(TEST_ROOT.."/bench/steering.lua")
+local windup=dofile(TEST_ROOT.."/bench/windup.lua")
+local angel=dofile(TEST_ROOT.."/bench/angel.lua")
+local twins=dofile(TEST_ROOT.."/bench/twins.lua")
+local chain=dofile(TEST_ROOT.."/bench/chain.lua")
+local dash=dofile(TEST_ROOT.."/bench/dash.lua")
 local impact=dofile(TEST_ROOT.."/bench/impact.lua")
 local rooms={entrance="boss-entry",spikes="staggered",["spikes-back"]="staggered",
-    patrol="L-patrol",hunter="plate",shell="pillars"}
+    patrol="L-patrol",hunter="plate",shell="pillars",["host-edge"]="1.19"}
 return function(scene,seed,trace,legacy)
     if escape[scene] then return escape[scene](seed,trace) end
     if scene=="blocked" then return blocked(seed,trace) end
+    if scene=="islands" then return islands(seed,trace) end
+    if scene=="bends" then return bends(seed,trace) end
+    if scene=="gallery" then return gallery(seed,trace) end
+    if scene=="gush" then return gush(seed,trace) end
+    if scene=="worm" then return worm(seed,trace) end
+    if scene=="steering" or scene=="crowd" then return steering(seed,trace,scene=="crowd") end
+    if scene=="windup" then return windup(seed,trace) end
+    if scene=="angel" then return angel(seed,trace) end
+    if scene=="chain" or scene=="push" then return chain(seed,trace,scene=="push") end
+    if scene=="twins-entry" then return twins(seed,trace,"approach") end
+    if scene=="twins-pulse" then return twins(seed,trace,"pulse") end
+    if scene=="twins-slide" then return twins(seed,trace,"offset") end
+    if scene=="twins-60" then return twins(seed,trace,"endurance") end
+    if scene=="twins" or scene=="twins-long" then return twins(seed,trace,scene=="twins-long") end
+    if scene=="dash" then return dash(seed,trace) end
     if impact[scene] then return impact[scene](seed,trace) end
     if scene=="choice" then return choice(seed,trace) end
     if scene=="coast" then return coast(seed,trace) end

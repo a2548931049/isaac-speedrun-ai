@@ -180,10 +180,16 @@ do
     p.maxRed,p.red,p.soul=8,8,1
     r.kind,l.stage=RoomType.ROOM_DEVIL,2
     local dark=offer(360,K.PICKUP_COLLECTIBLE,C.COLLECTIBLE_DARK_MATTER,PickupPrice.PRICE_ONE_HEART,3)
+    local originalDeals=cfg.allowDevilDeals
+    cfg.allowDevilDeals=false
+    check("Decline even an affordable damage upgrade without health trades",choose(ai)==nil)
+    cfg.allowDevilDeals=true
+    ai:resetRoom()
     check("Count Dark Matter damage in an affordable deal",choose(ai)==dark.InitSeed)
     p.maxRed,p.red,p.soul=6,6,0
     ai:resetRoom()
     check("The damage upgrade cannot spend the heart reserve",choose(ai)==nil)
+    cfg.allowDevilDeals=originalDeals
     world.entities={}
     r.kind,l.stage=RoomType.ROOM_TREASURE,5
     p.maxRed,p.red,p.soul=8,8,2

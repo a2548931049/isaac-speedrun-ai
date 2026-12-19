@@ -1,7 +1,7 @@
--- Independent circular collision against the fixture's walls in a 15 x 9 room.
+-- Independent circular collision against the fixture's walls.
 local min,max,abs=math.min,math.max,math.abs
 local function free(room,x,y,r)
-    if x<60+r or y<140+r or x>580-r or y>120+40*((room.h or 9)-1)-20-r then return false end
+    if x<60+r or y<140+r or x>40*(room.w or 15)-20-r or y>120+40*((room.h or 9)-1)-20-r then return false end
     for _,wall in ipairs(room.blocks) do
         if max(0,abs(x-wall.X)-20)^2+max(0,abs(y-wall.Y)-20)^2 < r*r then return false end
     end

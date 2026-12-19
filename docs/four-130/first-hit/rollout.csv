@@ -1,0 +1,6 @@
+﻿seed,event,tick,source,kind,horizon,skip,frames,old_gap,old_other,old_end_error,old_first,old_shots,old_source,old_contact,new_gap,new_other,new_end_error,new_first,new_shots,new_source,new_contact,resolved,regression
+MKYN S1SZ,1,3178,10.0,body,24,,24,-0.3061,44.57084,6.9348,3160,2,True,True,6.19847,40.8874,22.4693,3160,2,False,False,True,False
+GLBR 7Z2Q,1,3623,9.0,shot,24,,24,30.20727,81.14328,35.8276,3600,10,False,False,30.20727,81.14328,35.8276,3600,10,False,False,False,False
+KDD4 X9EG,1,8654,220.0,body,24,,24,-4.47656,6.57493,4.5664,8631,3,True,True,27.24579,2.09979,52.2069,8631,3,False,False,True,False
+MDCS 4Y7R,1,6458,96.0,body,24,,24,29.08317,13.00808,71.1193,6435,1,False,False,29.08317,13.00808,67.8601,6435,1,False,False,False,False
+BG11 2911,1,2910,222.0,body,24,,24,-0.0522,8.87993,8.8312,2889,2,True,True,1.37196,8.87993,10.0556,2889,2,False,False,True,False

@@ -1,14 +1,19 @@
 """Compare whole-game AI logs. Supply one original or filtered log per attempt."""
 import argparse
 from collections import Counter, defaultdict
+import csv
+import gzip
 import json
 from pathlib import Path
-from statistics import mean
+import re
+from statistics import mean, median
 
 if __package__:
     from .run_summary import FPS, summarize
+    from . import training, natural_report
 else:
     from run_summary import FPS, summarize
+    import training, natural_report
 
 # Repentance DamageFlag.DAMAGE_DEVIL and DAMAGE_IV_BAG. Unattributed
 # changes remain visible instead of assuming that they were enemy hits.
@@ -41,8 +46,35 @@ def door_loop(trace, limit):
     return False
 
 
+def stationary_target(trace):
+    """Distinguish a blocked movement input from waiting on a closed enemy."""
+    end=trace[-1]
+    limit=180*FPS
+    target=end.get("targetId")
+    idle=end["move"]=="0.00,0.00"
+    if (not target or target=="0" or end["dry"]<limit or (not idle and end["stuck"]<limit)):
+        return False
+    previous=end
+    for row in reversed(trace):
+        if (previous["tick"]-row["tick"]>3 or row["clear"] or not row["count"]
+                or row["pos"]!=end["pos"] or row["move"]!=end["move"] or row.get("targetId")!=target
+                or not row["dry"] or row["dry"]>previous["dry"]):
+            return False
+        if idle:
+            if (row["count"]!=1 or row["action"]!="fight" or row["fire"]!="0.00,0.00"
+                    or row["target"]!=end["target"] or not row["target"].endswith(",0,1")):
+                return False
+        elif (row["action"]!="flank" or not row["target"].endswith(",1,0")
+              or not row["stuck"] or row["stuck"]>previous["stuck"]):
+            return False
+        if end["active"]-row["active"]>=limit:
+            return True
+        previous=row
+    return False
+
+
 def stalled_exit(visit):
-    """Keep confirmed combat and doorway timeouts in the denominator."""
+    """Keep confirmed combat, idle and doorway timeouts in the denominator."""
     trace = visit["trace"]
     limit = 90*FPS
     if visit.get("reason")!="exit" or not trace or visit["last"]-trace[-1]["tick"]>3:
@@ -50,6 +82,21 @@ def stalled_exit(visit):
     end = trace[-1]
     if end["clear"]:
         return door_loop(trace, limit)
+    if stationary_target(trace):
+        return True
+    if end["action"]=="wait" and not end["count"]:
+        # 2BZB RRR9, 1.703. No target means the combat dry counter stays
+        # at zero. Require three continuous minutes of neutral decisions.
+        previous=end
+        for row in reversed(trace):
+            if (previous["tick"]-row["tick"]>3 or row["clear"] or row["count"]
+                    or row["pos"]!=end["pos"] or row["action"]!="wait" or row["goal"]!="-"
+                    or row["move"]!="0.00,0.00" or row["fire"]!="0.00,0.00"):
+                return False
+            if end["active"]-row["active"]>=180*FPS:
+                return True
+            previous=row
+        return False
     if end["dry"]<limit:
         return False
     previous = end
@@ -117,6 +164,129 @@ def audit_run(run):
                 review=sorted({o["id"] for o in run["item_review"] if o["outcome"] in ("review","threshold")}))
 
 
+def timed_run(data):
+    """Match one full decision trace to one uninterrupted training clock."""
+    runs=summarize(data.splitlines())
+    if len(runs)!=1 or training.ERROR.search(data) or "[ITEST]" in data or "[Arena] begin " in data:
+        raise ValueError("Expected one natural AI game without trial commands or errors")
+    run=runs[0]
+    row=audit_run(run)
+    if row["excluded"] or not row["version"]:
+        raise ValueError(f"Not a complete timed attempt: {row['excluded'] or 'missing version'}")
+    clock=training.natural(data,confirmed_timeout=row["result"]=="timeout")
+    if (row["seed"],row["result"],row["ticks"])!=(clock["seed"],clock["outcome"],clock["game_timer"]):
+        raise ValueError("AI and clock records do not match")
+    seen=sum(any(r["target"].startswith("55.2,") or r["near"].startswith("body:55.2,")
+                 for r in s["trace"]) for s in run["segments"])
+    stages={}
+    for visit in run["segments"]:
+        stage=int(visit["room"].split("/")[0])
+        part=stages.setdefault(stage,dict(floor=stage,visits=0,combat=0,active=0))
+        part["visits"]+=1
+        part["combat"]+=visit["combat"]
+        part["active"]+=visit["active"]
+    longest=sorted((s for s in run["segments"] if s["combat"]),key=lambda s:-s["combat"])[:3]
+    row["battles"]=[dict(floor=int(s["room"].split("/")[0]),layout=s["layout"],start=s["start"],
+                         seconds=round(s["combat"]/FPS,3)) for s in longest]
+    row.update(rate=clock["rate"],frames=clock["frames"],actual=clock["actual"],grid_stops=clock["grid"],
+               seconds=round(row["ticks"]/FPS,3) if row["ticks"] is not None else None,
+               wall_seconds=clock["ms"]/1000,leech_visits=seen,leech_hits=row["sources"].get("55.2",0),
+               orbit_hits=row["sources"].get("96.0",0),stages=list(stages.values()),
+               last_room=run["segments"][-1]["layout"])
+    return row
+
+
+def timed_runs(paths):
+    rows=[]
+    seen=set()
+    for path in paths:
+        row=timed_run(path.read_text(encoding="utf-8-sig",errors="replace"))
+        key=row["version"],row["seed"]
+        if key in seen:
+            raise ValueError("Duplicate version and seed")
+        if rows and row["rate"]!=rows[0]["rate"]:
+            raise ValueError("Use the same speed setting for all compared runs")
+        seen.add(key)
+        rows.append(row)
+    return rows
+
+
+def no_hit(data, *, accelerated=False):
+    """Strict evidence check for the ordinary floor 1 to 10 route.
+
+    The aggregate no-loss statistic intentionally tolerates a cancelled
+    damage callback. Here even one request (or an unaccounted decrease
+    across room boundaries) prevents certification.
+    """
+    runs = summarize(data.splitlines())
+    if len(runs) != 1 or data.count("[Speedrun AI] Seed ") != 1:
+        raise ValueError("需要且只接受一局的完整日志")
+    run = runs[0]
+    visits = run["segments"]
+    row = audit_run(run)
+    issues = []
+    if row["excluded"] or not row["version"] or row["result"] != "Win":
+        issues.append("没有从第一层开始并连续接管到胜利的记录")
+    if (training.ERROR.search(data) or "[ITEST]" in data or "[Arena]" in data
+            or len(re.findall(r"\[Speedrun AI\] \d+\.\d+\.\d+ loaded\b", data)) != 1
+            or data.count("[Speedrun AI] Win at tick ") != 1
+            or "[Speedrun AI] Game over at tick " in data
+            or data.count("[Speedrun AI] Visit ") != len(visits)
+            or data.count("[Speedrun AI] Leave ") != len(visits)
+            or data.count("[Speedrun AI] Health ") != len(run["health"])
+            or data.count("[Speedrun AI] Trace ") != sum(len(s["trace"]) for s in visits)):
+        issues.append("发现报错、受控训练、重复加载或日志缺失")
+    if accelerated:
+        timed_run(data)
+    elif "[Training]" in data:
+        issues.append("含训练时钟，原速验收不通过")
+    if run["damage"] or "[Speedrun AI] Damage " in data or run["losses"]:
+        issues.append("出现受伤回调或掉血")
+
+    stages = []
+    bosses = set()
+    previous = None
+    hp = None
+    changes = defaultdict(list)
+    for change in run["health"]:
+        changes[change["visit"]].append(change)
+    for s in visits:
+        stage = int(s["room"].split("/")[0])
+        if not stages or stages[-1] != stage:
+            stages.append(stage)
+        if s["layout"].startswith("5.") and s["combat"] and s.get("clear"):
+            bosses.add(stage)
+        trace = s["trace"]
+        if (not trace or s.get("reason") not in ("level", "room", "end")
+                or trace[0]["active"] != 1 or trace[0]["tick"] != s["start"]
+                or not 0 <= s["active"]-trace[-1]["active"] <= 2
+                or any(not 1 <= b["active"]-a["active"] <= 3 or b["tick"] <= a["tick"]
+                       for a, b in zip(trace, trace[1:]))
+                or (previous is not None and (previous.get("reason") == "end"
+                    or not 0 < s["start"]-previous.get("end", 0) <= FPS))):
+            issues.append("进房或逐帧记录不连续")
+        now = list(map(int, s["hp"].split(",")))
+        if len(now) != 3:
+            raise ValueError("进房血量记录不完整")
+        if hp and (sum(now[:2]) < sum(hp[:2]) or now[2] < hp[2]):
+            issues.append("换房期间出现生命减少")
+        hp = now
+        for change in changes[s["id"]]:
+            if change["before"] != hp:
+                issues.append("房间内血量记录不连续")
+            hp = change["after"]
+        previous = s
+    if (stages != [1, 2, 3, 4, 5, 6, 7, 8, 10] or not {6, 8, 10}.issubset(bosses)
+            or visits[0]["start"] > 2 or visits[-1].get("reason") != "end"
+            or not 0 <= (row["ticks"] or 0)-visits[-1].get("end", 0) <= FPS):
+        issues.append("缺少普通主线楼层、关键首领清房或完整结局")
+    return dict(version=row["version"], seed=row["seed"], result=row["result"],
+                ticks=row["ticks"], accelerated=accelerated, stages=stages, bosses=sorted(bosses),
+                visits=len(visits), combat_visits=row["combat_visits"], damage_callbacks=len(run["damage"]),
+                losses=row["losses"], payments=row["payments"], takeovers=row["takeovers"],
+                verified=not issues, issues=list(dict.fromkeys(issues)))
+
+
 def aggregate(records):
     groups = defaultdict(list)
     for row in records:
@@ -137,6 +307,12 @@ def aggregate(records):
             mean_hits=mean(r["hits"] for r in attempts) if attempts else None,
             mean_seconds=mean(r["ticks"] for r in completed)/FPS if completed else None,
             win_seconds=mean(r["ticks"] for r in wins)/FPS if wins else None)
+        if attempts and all("wall_seconds" in r for r in attempts):
+            totals[version].update(
+                median_win_seconds=median(r["ticks"] for r in wins)/FPS if wins else None,
+                win_wall_seconds=mean(r["wall_seconds"] for r in wins) if wins else None,
+                deaths=sum(r["result"]=="Game over" for r in completed),
+                wall_seconds=sum(r["wall_seconds"] for r in attempts))
     return totals
 
 
@@ -150,6 +326,8 @@ def display(records, totals):
         print(f'{r["version"]}  {r["seed"]}  {r["result"]}  第 {r["floor"]} 层  {elapsed}'
               f'  受伤 {r["hits"]}  支付 {r["payments"]}  待确认 {r["unknown"]}  接管中断 {r["takeovers"]}'
               f'  普通房最长停滞 {r["peak_dry"]} 帧  有可攻击目标 {fmt(r["peak_exposed"])} 帧{skip}')
+        if "wall_seconds" in r:
+            print(f'  实耗 {r["wall_seconds"]:.3f} 秒  实际 {r["actual"]:.2f} 倍  55.2 出现在记录中的房间段 {r["leech_visits"]}')
         if r["review"]:
             print("  需复查的免费道具编号  " + "、".join(map(str, r["review"])))
         if r["rejected_acquisitions"]:
@@ -161,6 +339,8 @@ def display(records, totals):
         print(f'{version}  自动通关 {row["wins"]}/{row["attempts"]}（{rate}）  超时 {row["timeouts"]}  排除 {row["excluded"]}'
               f'  未掉血通关 {row["no_loss_wins"]}  平均受伤 {fmt(row["mean_hits"])}'
               f'  有结局局次平均 {fmt(row["mean_seconds"])} 秒  成功局平均 {fmt(row["win_seconds"])} 秒')
+        if "win_wall_seconds" in row:
+            print(f'  成功局游戏时间中位数 {fmt(row["median_win_seconds"])} 秒  成功局平均实耗 {fmt(row["win_wall_seconds"])} 秒')
         for label, clean, total in (("战斗进房段","no_loss_visits","combat_visits"),
                                     ("第七层起","late_no_loss_visits","late_visits")):
             if row[total]:
@@ -171,15 +351,62 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", type=Path, nargs="+")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--training",action="store_true",help="Verify one complete AI and clock log per natural attempt")
+    parser.add_argument("--no-hit", action="store_true", help="Verify one unbroken, damage-free floor 1–10 victory")
+    parser.add_argument("--csv",type=Path,help="Export per-game records for --training")
+    parser.add_argument("--html",type=Path,help="Write the standalone --training comparison report")
     args = parser.parse_args()
+    if args.no_hit:
+        if len(args.logs) != 1 or args.csv:
+            parser.error("--no-hit accepts one log and optional --html")
+        path = args.logs[0]
+        if args.html and (args.html.resolve() == path.resolve() or args.html.suffix.lower() != ".html"):
+            parser.error("Use a separate .html report path")
+        try:
+            opener = gzip.open if path.suffix == ".gz" else open
+            with opener(path, "rt", encoding="utf-8-sig", errors="replace") as src:
+                data = src.read()
+            result = no_hit(data, accelerated=args.training)
+            if args.html and result["verified"]:
+                if __package__:
+                    from .no_hit_report import render
+                else:
+                    from no_hit_report import render
+                args.html.write_text(render(data, result, summarize(data.splitlines())[0]), encoding="utf-8")
+        except (OSError, EOFError, ValueError, KeyError, IndexError) as error:
+            parser.error(str(error))
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        raise SystemExit(0 if result["verified"] else 1)
     records = []
-    for path in dict.fromkeys(p.resolve() for p in args.logs):
-        with path.open(encoding="utf-8-sig", errors="replace") as src:
-            runs = summarize(src)
-        if not runs:
-            parser.error(f"No AI run in {path.name}")
-        records.extend(audit_run(run) for run in runs)
+    outputs=[p.resolve() for p in (args.csv,args.html) if p]
+    if outputs and not args.training:
+        parser.error("--csv and --html require --training")
+    if len(outputs)!=len(set(outputs)) or set(outputs).intersection(p.resolve() for p in args.logs):
+        parser.error("Use separate output and log paths")
+    if args.training:
+        try:
+            records=timed_runs(args.logs)
+        except (OSError,ValueError,KeyError) as error:
+            parser.error(str(error))
+        if args.csv:
+            with args.csv.open("w",encoding="utf-8-sig",newline="") as out:
+                cols=("version seed result floor last_room seconds wall_seconds rate actual ticks frames grid_stops hits "
+                      "payments unknown combat_visits no_loss_visits leech_visits leech_hits orbit_hits "
+                      "takeovers peak_dry peak_exposed").split()
+                writer=csv.DictWriter(out,fieldnames=cols,extrasaction="ignore")
+                writer.writeheader()
+                writer.writerows(records)
+    else:
+        for path in dict.fromkeys(p.resolve() for p in args.logs):
+            opener = gzip.open if path.suffix.lower() == ".gz" else open
+            with opener(path,"rt",encoding="utf-8-sig", errors="replace") as src:
+                runs = summarize(src)
+            if not runs:
+                parser.error(f"No AI run in {path.name}")
+            records.extend(audit_run(run) for run in runs)
     totals = aggregate(records)
+    if args.html:
+        args.html.write_bytes(natural_report.render(records,totals,FPS).encode("utf-8"))
     if args.json:
         print(json.dumps(dict(records=records, totals=totals), indent=2))
     else:

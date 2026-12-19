@@ -1,0 +1,8 @@
+﻿seed,event,tick,source,kind,horizon,skip,frames,old_gap,old_other,old_end_error,old_first,old_shots,old_source,old_contact,new_gap,new_other,new_end_error,new_first,new_shots,new_source,new_contact,resolved,regression
+MKYN S1SZ,1,3178,10.0,body,24,,24,-0.3061,44.57084,6.9348,3160,2,True,True,-0.3061,44.57084,6.9348,3160,2,True,True,False,False
+MKYN S1SZ,2,4273,96.0,body,24,,24,-0.1343,125.01507,0.0362,4256,2,True,True,10.63593,120.14585,25.9526,4252,1,False,False,True,False
+MKYN S1SZ,6,6070,1000.23,pool,24,,24,-31.16296,-5.7516,1.3655,6048,2,True,True,12.75535,22.49975,50.8747,6048,2,False,False,True,False
+MKYN S1SZ,7,11421,1000.22,pool,24,,24,-28.42679,8.37521,4.5125,11400,2,True,True,9.71913,1.08304,47.751,11400,2,False,False,True,False
+MKYN S1SZ,9,12209,410.0,beam,24,,24,-37.76841,67.32253,3.3646,12193,3,True,True,10.26662,68.83637,53.0415,12192,2,False,False,True,False
+MKYN S1SZ,16,23355,100.1,body,24,,24,-28.26762,,3.539,23332,1,True,True,65.18272,,123.2136,23332,1,False,False,True,False
+MKYN S1SZ,19,34340,1000.19,strike,24,,24,13.51578,,24.8236,34320,0,False,False,110.42002,,123.0934,34320,0,False,False,False,False

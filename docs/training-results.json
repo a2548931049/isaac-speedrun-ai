@@ -1,0 +1,1209 @@
+{
+  "chase": {
+    "fingerprints": [
+      "760c68649b4cbaf3",
+      "ca73a8d0f7383323",
+      "ba527366f030d48d"
+    ],
+    "totals": {
+      "ticks": 124620,
+      "ms": 341668,
+      "player": 249240,
+      "half": 124620,
+      "effect": 124620,
+      "tears": 9627,
+      "shots": 0,
+      "damage": 5,
+      "gap": 0
+    },
+    "rates": [
+      {
+        "rate": 1,
+        "windows_ms": [
+          2000,
+          1998,
+          1998
+        ],
+        "minimum": 1.0,
+        "median": 1.001,
+        "maximum": 1.001,
+        "stable": true
+      },
+      {
+        "rate": 2,
+        "windows_ms": [
+          2004,
+          2000,
+          2001
+        ],
+        "minimum": 1.996,
+        "median": 1.999,
+        "maximum": 2.0,
+        "stable": true
+      },
+      {
+        "rate": 3,
+        "windows_ms": [
+          1996,
+          1995,
+          1999
+        ],
+        "minimum": 3.002,
+        "median": 3.006,
+        "maximum": 3.008,
+        "stable": true
+      },
+      {
+        "rate": 4,
+        "windows_ms": [
+          2000,
+          2001,
+          2000
+        ],
+        "minimum": 3.998,
+        "median": 4.0,
+        "maximum": 4.0,
+        "stable": true
+      },
+      {
+        "rate": 5,
+        "windows_ms": [
+          1999,
+          1999,
+          2000
+        ],
+        "minimum": 5.0,
+        "median": 5.003,
+        "maximum": 5.003,
+        "stable": true
+      },
+      {
+        "rate": 6,
+        "windows_ms": [
+          2002,
+          1997,
+          1999
+        ],
+        "minimum": 5.994,
+        "median": 6.003,
+        "maximum": 6.009,
+        "stable": true
+      },
+      {
+        "rate": 7,
+        "windows_ms": [
+          2067,
+          2001,
+          2001
+        ],
+        "minimum": 6.773,
+        "median": 6.997,
+        "maximum": 6.997,
+        "stable": true
+      },
+      {
+        "rate": 8,
+        "windows_ms": [
+          2016,
+          1996,
+          2002,
+          2002,
+          1994,
+          2230,
+          2003,
+          2002,
+          1999,
+          2002
+        ],
+        "minimum": 7.175,
+        "median": 7.992,
+        "maximum": 8.024,
+        "stable": false
+      },
+      {
+        "rate": 9,
+        "windows_ms": [
+          2085,
+          1999,
+          2000,
+          2039,
+          1983,
+          1998,
+          2133,
+          2097,
+          2006,
+          1998
+        ],
+        "minimum": 8.439,
+        "median": 8.987,
+        "maximum": 9.077,
+        "stable": true
+      },
+      {
+        "rate": 10,
+        "windows_ms": [
+          2011,
+          1996,
+          1996,
+          2095,
+          2002,
+          2000,
+          2001,
+          2024,
+          2012,
+          2000,
+          2206
+        ],
+        "minimum": 9.066,
+        "median": 9.99,
+        "maximum": 10.02,
+        "stable": true
+      },
+      {
+        "rate": 11,
+        "windows_ms": [
+          2368,
+          1994,
+          2026,
+          1998,
+          2001,
+          1997,
+          2004,
+          1998
+        ],
+        "minimum": 9.291,
+        "median": 11.003,
+        "maximum": 11.033,
+        "stable": false
+      },
+      {
+        "rate": 12,
+        "windows_ms": [
+          1999,
+          2130,
+          1999,
+          2047,
+          2037,
+          2130,
+          2013,
+          2006,
+          2011,
+          2004,
+          2085,
+          2320,
+          2001,
+          2005
+        ],
+        "minimum": 10.345,
+        "median": 11.928,
+        "maximum": 12.006,
+        "stable": false
+      },
+      {
+        "rate": 13,
+        "windows_ms": [
+          2005,
+          2089,
+          2007,
+          2124,
+          2010,
+          2105,
+          2147,
+          2338,
+          2313,
+          2181,
+          2017,
+          2050,
+          2013
+        ],
+        "minimum": 11.121,
+        "median": 12.446,
+        "maximum": 12.968,
+        "stable": false
+      },
+      {
+        "rate": 14,
+        "windows_ms": [
+          2213,
+          2002,
+          2001,
+          1995,
+          2022,
+          2298,
+          2074,
+          2036
+        ],
+        "minimum": 12.185,
+        "median": 13.8,
+        "maximum": 14.035,
+        "stable": false
+      },
+      {
+        "rate": 15,
+        "windows_ms": [
+          2025,
+          2013,
+          1999,
+          2052,
+          2083,
+          2268,
+          2329,
+          2204,
+          1999,
+          2128,
+          2225,
+          2066,
+          2004
+        ],
+        "minimum": 12.881,
+        "median": 14.521,
+        "maximum": 15.008,
+        "stable": false
+      },
+      {
+        "rate": 16,
+        "windows_ms": [
+          2121,
+          2015,
+          2049,
+          2133,
+          2138,
+          2147,
+          2288,
+          2105,
+          2072,
+          2102,
+          2034,
+          2133,
+          2059
+        ],
+        "minimum": 13.986,
+        "median": 15.202,
+        "maximum": 15.881,
+        "stable": false
+      },
+      {
+        "rate": 17,
+        "windows_ms": [
+          2174,
+          2092,
+          2069,
+          2188,
+          2162,
+          2151,
+          2290,
+          2095,
+          2046,
+          2420,
+          2345,
+          2119,
+          2162
+        ],
+        "minimum": 14.05,
+        "median": 15.726,
+        "maximum": 16.618,
+        "stable": false
+      },
+      {
+        "rate": 18,
+        "windows_ms": [
+          2408,
+          2153,
+          2071
+        ],
+        "minimum": 14.95,
+        "median": 16.721,
+        "maximum": 17.383,
+        "stable": false
+      },
+      {
+        "rate": 19,
+        "windows_ms": [
+          2631,
+          2093,
+          2035
+        ],
+        "minimum": 14.443,
+        "median": 18.156,
+        "maximum": 18.673,
+        "stable": false
+      },
+      {
+        "rate": 20,
+        "windows_ms": [
+          2420,
+          2183,
+          2106
+        ],
+        "minimum": 16.529,
+        "median": 18.323,
+        "maximum": 18.993,
+        "stable": false
+      },
+      {
+        "rate": 21,
+        "windows_ms": [
+          2289,
+          2298,
+          2406
+        ],
+        "minimum": 17.456,
+        "median": 18.277,
+        "maximum": 18.349,
+        "stable": false
+      },
+      {
+        "rate": 22,
+        "windows_ms": [
+          2646,
+          2454,
+          2471
+        ],
+        "minimum": 16.629,
+        "median": 17.807,
+        "maximum": 17.93,
+        "stable": false
+      },
+      {
+        "rate": 24,
+        "windows_ms": [
+          2922,
+          2527,
+          3438
+        ],
+        "minimum": 13.962,
+        "median": 16.427,
+        "maximum": 18.995,
+        "stable": false
+      },
+      {
+        "rate": 30,
+        "windows_ms": [
+          3583
+        ],
+        "minimum": 16.746,
+        "median": 16.746,
+        "maximum": 16.746,
+        "stable": false
+      },
+      {
+        "rate": 40,
+        "windows_ms": [
+          4427
+        ],
+        "minimum": 18.071,
+        "median": 18.071,
+        "maximum": 18.071,
+        "stable": false
+      },
+      {
+        "rate": 50,
+        "windows_ms": [
+          5670
+        ],
+        "minimum": 17.637,
+        "median": 17.637,
+        "maximum": 17.637,
+        "stable": false
+      },
+      {
+        "rate": 60,
+        "windows_ms": [
+          7136
+        ],
+        "minimum": 16.816,
+        "median": 16.816,
+        "maximum": 16.816,
+        "stable": false
+      }
+    ]
+  },
+  "barrage": {
+    "fingerprints": [
+      "c20a8f8c57f76583",
+      "1ee855fc5e1723b3"
+    ],
+    "totals": {
+      "ticks": 36660,
+      "ms": 185455,
+      "player": 73320,
+      "half": 36660,
+      "effect": 36660,
+      "tears": 2444,
+      "shots": 14664,
+      "damage": 0,
+      "gap": 0
+    },
+    "rates": [
+      {
+        "rate": 1,
+        "windows_ms": [
+          2001,
+          1997,
+          2000
+        ],
+        "minimum": 1.0,
+        "median": 1.0,
+        "maximum": 1.002,
+        "stable": true
+      },
+      {
+        "rate": 2,
+        "windows_ms": [
+          2001,
+          1997,
+          2000
+        ],
+        "minimum": 1.999,
+        "median": 2.0,
+        "maximum": 2.003,
+        "stable": true
+      },
+      {
+        "rate": 3,
+        "windows_ms": [
+          2004,
+          1988,
+          1999
+        ],
+        "minimum": 2.994,
+        "median": 3.002,
+        "maximum": 3.018,
+        "stable": true
+      },
+      {
+        "rate": 4,
+        "windows_ms": [
+          2000,
+          2007,
+          2001
+        ],
+        "minimum": 3.986,
+        "median": 3.998,
+        "maximum": 4.0,
+        "stable": true
+      },
+      {
+        "rate": 5,
+        "windows_ms": [
+          2012,
+          1996,
+          2001
+        ],
+        "minimum": 4.97,
+        "median": 4.998,
+        "maximum": 5.01,
+        "stable": true
+      },
+      {
+        "rate": 6,
+        "windows_ms": [
+          2017,
+          1996,
+          2099,
+          2065,
+          2100,
+          2003,
+          1996,
+          2001,
+          1999,
+          2000,
+          2015,
+          2118,
+          1998
+        ],
+        "minimum": 5.666,
+        "median": 5.991,
+        "maximum": 6.012,
+        "stable": true
+      },
+      {
+        "rate": 7,
+        "windows_ms": [
+          2065,
+          2080,
+          2049,
+          2082,
+          2018,
+          2081,
+          2034,
+          2034,
+          2049,
+          2026,
+          2049,
+          2034,
+          2036,
+          2064,
+          2032,
+          2092,
+          2139,
+          2053
+        ],
+        "minimum": 6.545,
+        "median": 6.833,
+        "maximum": 6.938,
+        "stable": true
+      },
+      {
+        "rate": 8,
+        "windows_ms": [
+          2250,
+          2478,
+          2106,
+          2246,
+          2216,
+          2166,
+          2133,
+          2185,
+          2066,
+          2083,
+          2249,
+          2100,
+          2034
+        ],
+        "minimum": 6.457,
+        "median": 7.387,
+        "maximum": 7.866,
+        "stable": false
+      },
+      {
+        "rate": 9,
+        "windows_ms": [
+          2333,
+          2499,
+          2343
+        ],
+        "minimum": 7.203,
+        "median": 7.682,
+        "maximum": 7.715,
+        "stable": false
+      },
+      {
+        "rate": 10,
+        "windows_ms": [
+          2617,
+          2480,
+          2571
+        ],
+        "minimum": 7.642,
+        "median": 7.779,
+        "maximum": 8.065,
+        "stable": false
+      },
+      {
+        "rate": 12,
+        "windows_ms": [
+          3051,
+          3108,
+          3183
+        ],
+        "minimum": 7.54,
+        "median": 7.722,
+        "maximum": 7.866,
+        "stable": false
+      },
+      {
+        "rate": 15,
+        "windows_ms": [
+          3504
+        ],
+        "minimum": 8.562,
+        "median": 8.562,
+        "maximum": 8.562,
+        "stable": false
+      },
+      {
+        "rate": 20,
+        "windows_ms": [
+          5053
+        ],
+        "minimum": 7.916,
+        "median": 7.916,
+        "maximum": 7.916,
+        "stable": false
+      },
+      {
+        "rate": 30,
+        "windows_ms": [
+          6991
+        ],
+        "minimum": 8.582,
+        "median": 8.582,
+        "maximum": 8.582,
+        "stable": false
+      },
+      {
+        "rate": 40,
+        "windows_ms": [
+          9621
+        ],
+        "minimum": 8.315,
+        "median": 8.315,
+        "maximum": 8.315,
+        "stable": false
+      },
+      {
+        "rate": 60,
+        "windows_ms": [
+          14361
+        ],
+        "minimum": 8.356,
+        "median": 8.356,
+        "maximum": 8.356,
+        "stable": false
+      }
+    ]
+  },
+  "keys": [
+    {
+      "rate": 1,
+      "fingerprint": "171ba6bf4ca60c47",
+      "differences": {},
+      "tear_ticks": [
+        7,
+        18,
+        29,
+        40,
+        51,
+        62,
+        73,
+        84,
+        95,
+        108,
+        119
+      ],
+      "damage": [
+        "t=31 who=1.0 amount=1.00 flags=0 src=9",
+        "t=100 who=1.0 amount=1.00 flags=0 src=9"
+      ],
+      "same_events": true
+    },
+    {
+      "rate": 1,
+      "fingerprint": "ac554a1b901b40ae",
+      "differences": {
+        "tear": {
+          "count": 139,
+          "first": 7
+        },
+        "projectile": {
+          "count": 3,
+          "first": 31
+        },
+        "all_entities": {
+          "count": 139,
+          "first": 7
+        }
+      },
+      "tear_ticks": [
+        7,
+        18,
+        29,
+        40,
+        51,
+        62,
+        73,
+        84,
+        95,
+        108,
+        119
+      ],
+      "damage": [
+        "t=31 who=1.0 amount=1.00 flags=0 src=9",
+        "t=100 who=1.0 amount=1.00 flags=0 src=9"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 3,
+      "fingerprint": "8d558ccc9ada3368",
+      "differences": {
+        "tear": {
+          "count": 139,
+          "first": 7
+        },
+        "projectile": {
+          "count": 3,
+          "first": 31
+        },
+        "all_entities": {
+          "count": 139,
+          "first": 7
+        }
+      },
+      "tear_ticks": [
+        7,
+        18,
+        29,
+        40,
+        51,
+        62,
+        73,
+        84,
+        95,
+        108,
+        119
+      ],
+      "damage": [
+        "t=31 who=1.0 amount=1.00 flags=0 src=9",
+        "t=100 who=1.0 amount=1.00 flags=0 src=9"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 7,
+      "fingerprint": "6719fd7172346882",
+      "differences": {
+        "tear": {
+          "count": 139,
+          "first": 7
+        },
+        "projectile": {
+          "count": 3,
+          "first": 31
+        },
+        "all_entities": {
+          "count": 139,
+          "first": 7
+        }
+      },
+      "tear_ticks": [
+        7,
+        18,
+        29,
+        40,
+        51,
+        62,
+        73,
+        84,
+        95,
+        108,
+        119
+      ],
+      "damage": [
+        "t=31 who=1.0 amount=1.00 flags=0 src=9",
+        "t=100 who=1.0 amount=1.00 flags=0 src=9"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 8,
+      "fingerprint": "b7b3d0ef8b6bbb1c",
+      "differences": {
+        "tear": {
+          "count": 139,
+          "first": 7
+        },
+        "projectile": {
+          "count": 3,
+          "first": 31
+        },
+        "all_entities": {
+          "count": 139,
+          "first": 7
+        }
+      },
+      "tear_ticks": [
+        7,
+        18,
+        29,
+        40,
+        51,
+        62,
+        73,
+        84,
+        95,
+        108,
+        119
+      ],
+      "damage": [
+        "t=31 who=1.0 amount=1.00 flags=0 src=9",
+        "t=100 who=1.0 amount=1.00 flags=0 src=9"
+      ],
+      "same_events": false
+    }
+  ],
+  "ai": [
+    {
+      "rate": 1,
+      "fingerprint": "4160a79423d514b0",
+      "differences": {},
+      "tear_ticks": [
+        10,
+        21,
+        32,
+        43,
+        55,
+        67,
+        78,
+        89,
+        100,
+        120,
+        137
+      ],
+      "damage": [
+        "t=30 who=12.0 amount=3.50 flags=0 src=2",
+        "t=34 who=12.0 amount=3.50 flags=0 src=2",
+        "t=47 who=10.0 amount=3.50 flags=0 src=2",
+        "t=61 who=10.0 amount=3.50 flags=0 src=2",
+        "t=72 who=10.0 amount=3.50 flags=0 src=2",
+        "t=84 who=10.0 amount=3.50 flags=0 src=2",
+        "t=96 who=10.0 amount=3.50 flags=0 src=2",
+        "t=107 who=10.0 amount=3.50 flags=0 src=2",
+        "t=144 who=12.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": true
+    },
+    {
+      "rate": 1,
+      "fingerprint": "d9cafaefbbd4b76c",
+      "differences": {
+        "p": {
+          "count": 65,
+          "first": 86
+        },
+        "v": {
+          "count": 65,
+          "first": 86
+        },
+        "cd": {
+          "count": 13,
+          "first": 135
+        },
+        "tear": {
+          "count": 106,
+          "first": 10
+        },
+        "gaper": {
+          "count": 52,
+          "first": 47
+        },
+        "horf": {
+          "count": 116,
+          "first": 30
+        },
+        "all_entities": {
+          "count": 141,
+          "first": 10
+        }
+      },
+      "tear_ticks": [
+        10,
+        21,
+        32,
+        43,
+        55,
+        67,
+        78,
+        89,
+        100,
+        120,
+        135
+      ],
+      "damage": [
+        "t=30 who=12.0 amount=3.50 flags=0 src=2",
+        "t=34 who=12.0 amount=3.50 flags=0 src=2",
+        "t=47 who=10.0 amount=3.50 flags=0 src=2",
+        "t=61 who=10.0 amount=3.50 flags=0 src=2",
+        "t=72 who=10.0 amount=3.50 flags=0 src=2",
+        "t=84 who=10.0 amount=3.50 flags=0 src=2",
+        "t=95 who=10.0 amount=3.50 flags=0 src=2",
+        "t=106 who=10.0 amount=3.50 flags=0 src=2",
+        "t=143 who=12.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 7,
+      "fingerprint": "3ec94b219e82dd22",
+      "differences": {
+        "p": {
+          "count": 102,
+          "first": 49
+        },
+        "v": {
+          "count": 102,
+          "first": 49
+        },
+        "cd": {
+          "count": 85,
+          "first": 66
+        },
+        "tear": {
+          "count": 121,
+          "first": 10
+        },
+        "projectile": {
+          "count": 28,
+          "first": 113
+        },
+        "gaper": {
+          "count": 68,
+          "first": 47
+        },
+        "head": {
+          "count": 64,
+          "first": 87
+        },
+        "horf": {
+          "count": 121,
+          "first": 30
+        },
+        "projectile_xy": {
+          "count": 28,
+          "first": 113
+        },
+        "all_entities": {
+          "count": 141,
+          "first": 10
+        }
+      },
+      "tear_ticks": [
+        10,
+        21,
+        32,
+        43,
+        55,
+        66,
+        77,
+        88,
+        99,
+        110,
+        121,
+        132,
+        143
+      ],
+      "damage": [
+        "t=30 who=12.0 amount=3.50 flags=0 src=2",
+        "t=34 who=12.0 amount=3.50 flags=0 src=2",
+        "t=47 who=10.0 amount=3.50 flags=0 src=2",
+        "t=61 who=10.0 amount=3.50 flags=0 src=2",
+        "t=74 who=10.0 amount=3.50 flags=0 src=2",
+        "t=85 who=10.0 amount=3.50 flags=0 src=2",
+        "t=104 who=10.0 amount=3.50 flags=0 src=2",
+        "t=113 who=10.0 amount=3.50 flags=0 src=2",
+        "t=142 who=11.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 8,
+      "fingerprint": "da49804a00934fb2",
+      "differences": {
+        "p": {
+          "count": 121,
+          "first": 30
+        },
+        "v": {
+          "count": 121,
+          "first": 30
+        },
+        "cd": {
+          "count": 97,
+          "first": 54
+        },
+        "tear": {
+          "count": 125,
+          "first": 10
+        },
+        "projectile": {
+          "count": 8,
+          "first": 143
+        },
+        "gaper": {
+          "count": 84,
+          "first": 25
+        },
+        "head": {
+          "count": 46,
+          "first": 105
+        },
+        "horf": {
+          "count": 116,
+          "first": 30
+        },
+        "projectile_xy": {
+          "count": 8,
+          "first": 143
+        },
+        "all_entities": {
+          "count": 141,
+          "first": 10
+        }
+      },
+      "tear_ticks": [
+        10,
+        21,
+        32,
+        43,
+        54,
+        65,
+        76,
+        87,
+        98,
+        109,
+        128,
+        139,
+        150
+      ],
+      "damage": [
+        "t=30 who=12.0 amount=3.50 flags=0 src=2",
+        "t=34 who=12.0 amount=3.50 flags=0 src=2",
+        "t=40 who=12.0 amount=3.50 flags=0 src=2",
+        "t=46 who=10.0 amount=3.50 flags=0 src=2",
+        "t=58 who=10.0 amount=3.50 flags=0 src=2",
+        "t=71 who=10.0 amount=3.50 flags=0 src=2",
+        "t=82 who=10.0 amount=3.50 flags=0 src=2",
+        "t=92 who=10.0 amount=3.50 flags=0 src=2",
+        "t=103 who=10.0 amount=3.50 flags=0 src=2",
+        "t=118 who=11.0 amount=3.50 flags=0 src=2",
+        "t=147 who=11.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": false
+    }
+  ],
+  "dodge": [
+    {
+      "rate": 1,
+      "fingerprint": "d133846ff7fb4ab8",
+      "differences": {},
+      "tear_ticks": [
+        28,
+        39,
+        50,
+        61,
+        72,
+        83
+      ],
+      "damage": [
+        "t=34 who=27.0 amount=3.50 flags=0 src=2",
+        "t=50 who=27.0 amount=3.50 flags=0 src=2",
+        "t=62 who=27.0 amount=3.50 flags=0 src=2",
+        "t=77 who=27.0 amount=3.50 flags=0 src=2",
+        "t=84 who=27.0 amount=3.50 flags=0 src=2",
+        "t=96 who=27.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": true
+    },
+    {
+      "rate": 1,
+      "fingerprint": "e9cdd5d0f90e9d91",
+      "differences": {
+        "p": {
+          "count": 123,
+          "first": 28
+        },
+        "v": {
+          "count": 123,
+          "first": 28
+        },
+        "cd": {
+          "count": 75,
+          "first": 28
+        },
+        "tear": {
+          "count": 79,
+          "first": 28
+        },
+        "projectile": {
+          "count": 148,
+          "first": 2
+        },
+        "host": {
+          "count": 122,
+          "first": 26
+        },
+        "projectile_xy": {
+          "count": 56,
+          "first": 28
+        },
+        "all_entities": {
+          "count": 149,
+          "first": 2
+        }
+      },
+      "tear_ticks": [
+        33,
+        44,
+        55,
+        70,
+        81,
+        92
+      ],
+      "damage": [
+        "t=41 who=27.0 amount=3.50 flags=0 src=2",
+        "t=57 who=27.0 amount=3.50 flags=0 src=2",
+        "t=68 who=27.0 amount=3.50 flags=0 src=2",
+        "t=92 who=27.0 amount=3.50 flags=0 src=2",
+        "t=106 who=27.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": false
+    },
+    {
+      "rate": 7,
+      "fingerprint": "5602f64bd1d0cc99",
+      "differences": {
+        "p": {
+          "count": 116,
+          "first": 35
+        },
+        "v": {
+          "count": 116,
+          "first": 35
+        },
+        "tear": {
+          "count": 65,
+          "first": 28
+        },
+        "projectile": {
+          "count": 149,
+          "first": 2
+        },
+        "host": {
+          "count": 117,
+          "first": 34
+        },
+        "projectile_xy": {
+          "count": 52,
+          "first": 28
+        },
+        "all_entities": {
+          "count": 149,
+          "first": 2
+        }
+      },
+      "tear_ticks": [
+        28,
+        39,
+        50,
+        61,
+        72,
+        83
+      ],
+      "damage": [
+        "t=34 who=27.0 amount=3.50 flags=0 src=2",
+        "t=50 who=27.0 amount=3.50 flags=0 src=2",
+        "t=62 who=27.0 amount=3.50 flags=0 src=2",
+        "t=77 who=27.0 amount=3.50 flags=0 src=2",
+        "t=90 who=27.0 amount=3.50 flags=0 src=2",
+        "t=94 who=27.0 amount=3.50 flags=0 src=2"
+      ],
+      "same_events": false
+    }
+  ],
+  "run": [
+    {
+      "mode": "run",
+      "rate": 7,
+      "seed": "LEVL WCKJ",
+      "outcome": "Win",
+      "game_timer": 20765,
+      "frames": 20765,
+      "ms": 276431,
+      "extra": 16471,
+      "grid": 938,
+      "actual": 2.504,
+      "fingerprint": "1a2e311d3e914e11"
+    }
+  ]
+}
