@@ -402,7 +402,7 @@ function Danger.prepare(s,mem,cfg,arena)
                 dash=h.vx*h.vx+h.vy*h.vy>=36
             end
             if burst or h.vx*h.vx+h.vy*h.vy>=36 then s.rush=true end
-            if h.chaser then s.chased=true end
+            if h.chaser or h.erratic then s.chased=true end
         end
         -- Preserve the physical hit radius, but allow narrow escape gaps.
         if shot and s.surrounded and r<22 then margin=base*8/11 end

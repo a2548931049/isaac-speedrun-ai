@@ -18,6 +18,7 @@ local cues={
     [E.ENTITY_DARK_ONE]={Charge={last=25,release=22,pace=17,lead=7}},
     [E.ENTITY_THE_HAUNT]={LaserNoSkin={last=17,release=18,column=true}},
     [E.ENTITY_PEEP]={Attack02={last=35,release=31,spread=130,lead=4}},
+    [E.ENTITY_SQUIRT]={Attack01={last=36,release=37,pace=16.5,lead=5}},
 }
 
 function Forecast.needs(t)
@@ -260,7 +261,7 @@ function Forecast.bombCost(lanes,x,y)
     local worst,edge=0,0
     for _,h in ipairs(lanes) do
         local dx,dy=x-h.x,y-h.y
-        local along=min(125,max(0,dx*h.nx+dy*h.ny))
+        local along=min(h.span or 125,max(0,dx*h.nx+dy*h.ny))
         local gap=sqrt((dx-along*h.nx)^2+(dy-along*h.ny)^2)
         worst=max(worst,h.r-gap)
         if h.ex then
@@ -305,6 +306,22 @@ local function explosiveLeech(s,f,arena)
     s.urgent,s.chargeThreat=true,true
 end
 
+-- Long-range chained dashes (Dingle / Squirt) exceed the 14-tick contact
+-- horizon when outrunning straight down the dash ray. Price staying in
+-- front of the dash so Isaac sidesteps perpendicular immediately.
+local function fastDash(s,f)
+    if not f.collides or s.p.inv>0 or s.build.melee then return end
+    local speed=sqrt(f.vx*f.vx+f.vy*f.vy)
+    if speed<7.5 then return end
+    local nx,ny=f.vx/speed,f.vy/speed
+    local dx,dy=s.p.x-f.x,s.p.y-f.y
+    local along=dx*nx+dy*ny
+    if along<=0 or along>=285 or abs(dx*ny-dy*nx)>s.p.r+f.r+36 then return end
+    s.bombLanes=s.bombLanes or {}
+    s.bombLanes[#s.bombLanes+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=s.p.r+f.r+22,span=285}
+    s.urgent,s.chargeThreat=true,true
+end
+
 function Forecast.prepare(s,mem,arena)
     Forecast.bombs(s)
     local prev=mem.anchorAt==s.time-1 and mem.anchors
@@ -322,7 +339,8 @@ function Forecast.prepare(s,mem,arena)
         end
     end
     for _,f in ipairs(s.foes) do
-        if f.type==E.ENTITY_LEECH and f.variant==1 then explosiveLeech(s,f,arena) end
+        if f.type==E.ENTITY_LEECH and f.variant==1 then explosiveLeech(s,f,arena)
+        elseif (f.type==E.ENTITY_DINGLE or f.type==E.ENTITY_SQUIRT) and f.variant<=1 then fastDash(s,f) end
         if f.releaseIn then
             prepareAttack(s,f)
         elseif f.jumpFrame then

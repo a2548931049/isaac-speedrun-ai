@@ -39,7 +39,7 @@ function Arena.new(room, flying)
             a.locks[#a.locks+1]=c
         end
         if not wall then
-            if solid and kind==G.GRID_TNT then a.hasTnt=true end
+            if solid and (kind==G.GRID_TNT or kind==G.GRID_ROCK_BOMB) then a.hasTnt=true end
             if c.spikes then a.spikes[#a.spikes+1] = c end
             if kind == G.GRID_TRAPDOOR then a.exits[#a.exits + 1] = c end
             if plate and grid.State ~= 3 then a.plates[#a.plates + 1] = c end
@@ -86,6 +86,55 @@ function Arena:turnSpace()
     end
     self.junctions=depth
     return depth
+end
+
+-- Score L-corners and 3-sided U-pockets (including ground creep/fire
+-- barriers) once per frame so kiting never backs into a dead corner.
+function Arena:pocketMap(avoid)
+    local unsafe={}
+    for i=0,self.size-1 do
+        local c=self.cells[i]
+        unsafe[i]=not c or c.blocked or c.trap or c.spikes
+    end
+    if not self.flying and avoid then
+        for _,h in ipairs(avoid) do
+            if h.hazard=="pool" or h.hazard=="fire" or h.hazard=="slot" then
+                local r2=(h.r+8)^2
+                local center=self:index(h.x,h.y)
+                local steps=ceil((h.r+28)/40)
+                for row=-steps,steps do
+                    for col=-steps,steps do
+                        local i=center+row*self.width+col
+                        local c=self.cells[i]
+                        if c and not unsafe[i] and (c.x-h.x)^2+(c.y-h.y)^2<r2 then
+                            unsafe[i]=true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local deg,pockets={},{}
+    local w=self.width
+    for i=0,self.size-1 do
+        if not unsafe[i] then
+            local L,R=not unsafe[i-1],not unsafe[i+1]
+            local U,D=not unsafe[i-w],not unsafe[i+w]
+            local n=(L and 1 or 0)+(R and 1 or 0)+(U and 1 or 0)+(D and 1 or 0)
+            deg[i]=n
+            if n<=1 then pockets[i]=150
+            elseif n==2 then pockets[i]=((L and R) or (U and D)) and 0 or 64
+            else pockets[i]=0 end
+        end
+    end
+    for i,v in pairs(pockets) do
+        if v==64 then
+            for _,step in ipairs(self.dirs) do
+                if deg[i+step] and deg[i+step]<=2 then pockets[i]=88 break end
+            end
+        end
+    end
+    return pockets
 end
 
 -- Exclude a stationary target whose four firing lanes all end in stone

@@ -455,6 +455,16 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
             end
             loss=loss+space*(j==3 and 2 or 4)
         end
+        if s.satan and (j==3 or j==6) and not b.melee then
+            -- Satan Phase 2 fires downward mouth and hand Brimstone beams.
+            -- Fight from the horizontal flanks around y=satan.y.
+            local h=s.satan
+            local dx,dy=x-h.x,y-h.y
+            if dy>-15 then
+                local space=max(0,84-abs(dx))+max(0,dy-24)*0.45
+                loss=loss+space*(j==3 and 1.8 or 3.6)
+            end
+        end
         if s.laserBoss and (j==3 or j==6) and not b.melee then
             local h=s.laserBoss
             local offset=y-h.y-max(-28,min(28,t*h.vy))
@@ -477,6 +487,10 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
             if s.rush and not s.chargeThreat then loss=loss+retreatCost(arena,x,y,p.r)*0.7 end
             if surrounded then loss=loss+spaceCost(s,arena,x,y,p.r)
             elseif s.volley then loss=loss+wallCost(arena,x,y,p.r) end
+            if s.pockets and not point and not surrounded and not s.coverX and not s.bloat and not s.touchdown then
+                local pk=s.pockets[arena:index(x,y)] or 110
+                if pk>0 then loss=loss+pk*(s.chargeThreat and 0.22 or 0.42) end
+            end
             if point then scoreAtMid = sqrt((x-point.x)^2+(y-point.y)^2)
             elseif f then scoreAtMid = Aim.cost(x,y,f,b,f.mid,vx,vy) end
         end
@@ -520,6 +534,14 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     end
     if s.volley and not surrounded then loss=loss+2*wallCost(arena,x,y,p.r) end
     if s.rush and not s.chargeThreat then loss=loss+retreatCost(arena,x,y,p.r) end
+    if s.pockets and not point and not surrounded and not s.coverX and not s.bloat and not s.touchdown then
+        local pk=s.pockets[arena:index(x,y)] or 120
+        local dx=min(x-arena.x0,arena.x0+(arena.width-1)*40-x)-20-p.r
+        local dy=min(y-arena.y0,arena.y0+(arena.size/arena.width-1)*40-y)-20-p.r
+        local corner=max(0,70-max(dx,dy))
+        local scale=s.chargeThreat and 0.65 or 1
+        loss=loss+scale*(pk+1.65*corner)+(not s.volley and not s.chargeThreat and 0.55*max(0,36-min(dx,dy)) or 0)
+    end
     if hitWall and mem.stuck > 4 then loss=loss+75 end
     if mem.stuck>5 and (x-p.x)^2+(y-p.y)^2<20^2 then loss=loss+120 end
     if s.mom and not b.melee then
@@ -1061,6 +1083,14 @@ function Motion.combat(s,arena,mem,cost,cfg)
         and (s.strikes or (mem.dry or 0)<90)) or (s.needSpace and not s.build.melee) then
         s.turnSpace=arena:turnSpace()
     end
+    if s.attackWindows and not s.build.melee then
+        for _,e in ipairs(s.foes) do
+            if e.chaser or e.erratic or e.crowds or e.boss or e.vx^2+e.vy^2>1.5 or s.lobber or s.preparing or s.pursuit then
+                s.pockets=arena:pocketMap(s.avoid)
+                break
+            end
+        end
+    end
     if s.rolling then
         for _,e in ipairs(s.foes) do
             if e.roll then Patrol.roll(e,arena,mem.tracksAt==s.time-1 and mem.tracks[e.id]) end
@@ -1080,11 +1110,17 @@ function Motion.combat(s,arena,mem,cost,cfg)
         end
     end
     local twin,slideX,slideY=s.gemini
-    if not twin then twin,slideX,slideY=Twins.prepare(s,arena,mem,cost,accelerate) end
-    if s.attackWindows and twin and twin.d<165 and not s.build.melee and s.p.inv<12 then
+    if twin and twin.variant==2 then
+        local coverTwin,sx,sy=Twins.prepare(s,arena,mem,cost,accelerate)
+        if s.coverX or coverTwin then twin=coverTwin end
+        slideX,slideY=sx,sy
+    elseif not twin then
+        twin,slideX,slideY=Twins.prepare(s,arena,mem,cost,accelerate)
+    end
+    if s.attackWindows and twin and twin.d<180 and not s.build.melee and s.p.inv<12 then
         local speed=sqrt(twin.vx^2+twin.vy^2)
         if speed>3 then
-            twin.pace=max(6.2,speed)
+            twin.pace=max(twin.variant==2 and 6.6 or 6.2,speed)
             s.pursuit=twin
         end
     end

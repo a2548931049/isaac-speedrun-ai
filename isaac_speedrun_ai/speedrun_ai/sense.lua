@@ -370,16 +370,19 @@ local function enemy(s, e, room)
             danger(s,door,"hand",68,1.6)
         end
     end
-    if t==E.ENTITY_MOM and e.Variant==10 then
+    if (t==E.ENTITY_MOM or (s.attackWindows and t==E.ENTITY_SATAN)) and e.Variant==10 then
         local sprite=e:GetSprite()
-        if sprite:IsPlaying("Stomp") and sprite:GetFrame()<39 then
+        local anim=sprite.GetAnimation and sprite:GetAnimation()
+        if ((sprite.IsPlaying and sprite:IsPlaying("Stomp")) or (anim and anim:find("Stomp"))) and sprite:GetFrame()<42 then
             -- The foot has a fixed shadow before it gains collision.
             local landing=sample(e)
             landing.vx,landing.vy=0,0
             danger(s,landing,"landing",max(55,landing.r+10),2)
-            if sprite:GetFrame()>=1 and sprite:GetFrame()<=5 then s.stomp=landing end
-            if (s.p.x-landing.x)^2+(s.p.y-landing.y)^2<90^2 then s.urgent=true end
-            prefire=sprite:GetFrame()>=14 and sprite:GetFrame()<=27
+            if t==E.ENTITY_MOM then
+                if sprite:GetFrame()>=1 and sprite:GetFrame()<=5 then s.stomp=landing end
+                prefire=sprite:GetFrame()>=14 and sprite:GetFrame()<=27
+            end
+            if (s.p.x-landing.x)^2+(s.p.y-landing.y)^2<95^2 then s.urgent=true end
         end
     end
     if t==E.ENTITY_MOMS_HAND then
@@ -448,7 +451,7 @@ local function enemy(s, e, room)
                 danger(s,h,"beam",7,1.6)
             end
         end
-    elseif t==E.ENTITY_VIS or (s.attackWindows and t==E.ENTITY_GLUTTONY and f.variant==0) then
+    elseif t==E.ENTITY_VIS or (s.attackWindows and t==E.ENTITY_GLUTTONY and (f.variant==0 or f.variant==1)) then
         local sprite,npc=e:GetSprite(),e:ToNPC()
         local frame=sprite:GetFrame()
         local attack=sprite:GetAnimation()
@@ -461,6 +464,11 @@ local function enemy(s, e, room)
                 local h={x=f.x,y=f.y,vx=0,vy=0,dx=vx*1320/length,dy=vy*1320/length,
                     len2=1320^2,turn=0,safeFor=max(0,24-frame)}
                 danger(s,h,"beam",21,1.6)
+                if t==E.ENTITY_GLUTTONY and f.variant==1 then
+                    local back={x=f.x,y=f.y,vx=0,vy=0,dx=-vx*1320/length,dy=-vy*1320/length,
+                        len2=1320^2,turn=0,safeFor=max(0,24-frame)}
+                    danger(s,back,"beam",21,1.6)
+                end
             end
         end
     end
@@ -470,7 +478,7 @@ local function enemy(s, e, room)
     -- A leaper can already be landing at the player's former position
     -- while its collision is still switched off. Reserve that spot early.
     if t == E.ENTITY_LEAPER or t == E.ENTITY_HOPPER or t == E.ENTITY_MONSTRO
-        or (s.attackWindows and t==E.ENTITY_MINISTRO and e.GetSprite)
+        or (s.attackWindows and (t==E.ENTITY_MINISTRO or t==E.ENTITY_CAGE or t==E.ENTITY_ADVERSARY) and e.GetSprite)
         or t == E.ENTITY_MONSTRO2 or t == E.ENTITY_MEGA_FATTY or t==E.ENTITY_PEEP then
         local anim=e:GetSprite():GetAnimation()
         if t==E.ENTITY_MONSTRO and anim=="Walk" and e.EntityCollisionClass==EntityCollisionClass.ENTCOLL_NONE then
@@ -559,9 +567,14 @@ local function enemy(s, e, room)
         -- The ghost baby can fire on the first visible laser frame.
         -- Preserve the horizontal lane while chasing the main body.
         if t==E.ENTITY_GEMINI and f.variant==12 and not s.build.melee then
-            local h={x=f.x-1320,y=f.y,dx=2640,dy=0,vx=0,vy=f.vy*0.45,sourceId=f.id,
-                len2=2640^2,turn=0,safeFor=4,expires=14}
-            danger(s,h,"beam",19,1.25)
+            local x,dx=f.x-1320,2640
+            if math.abs(s.p.x-f.x)>=48 then
+                local dir=s.p.x>=f.x and 1 or -1
+                x,dx=f.x-dir*20,dir*1340
+            end
+            local h={x=x,y=f.y,dx=dx,dy=0,vx=0,vy=f.vy*0.45,sourceId=f.id,
+                len2=dx*dx,turn=0,safeFor=4,expires=14}
+            danger(s,h,"beam",19,0.38)
         end
         if t==E.ENTITY_BABY_PLUM and f.variant==0 and f.vx^2+f.vy^2>64 then
             -- A moving volley originates behind the bouncing boss.
@@ -577,30 +590,32 @@ local function enemy(s, e, room)
             or (t==E.ENTITY_MRMAW and f.variant==1) or (t==E.ENTITY_LITTLE_HORN and f.variant==1)
             or (t==E.ENTITY_RAG_MEGA and f.variant==1) or (t==E.ENTITY_SPIDER and f.vx^2+f.vy^2>0.5)
             or (t==E.ENTITY_GURGLE and f.vx^2+f.vy^2>4)
+            or (t==E.ENTITY_CAGE and f.vx^2+f.vy^2>36)
             or t==E.ENTITY_MOTER
         if t==E.ENTITY_LITTLE_HORN and f.variant==1 and f.d<185 and not s.build.melee
             and (not s.orb or f.d<s.orb.d) then
             s.orb=f
         end
         f.crowds=f.erratic or t==E.ENTITY_FATTY or t==E.ENTITY_GURGLING
-        if t==E.ENTITY_DINGLE and f.variant<=1 and f.vx^2+f.vy^2>=8^2 then
-            -- DVEJ Z9P1: the second dash went from 9.6 to 15 in eight
-            -- ticks. Keep the initial heading and cap the acceleration.
+        if (t==E.ENTITY_DINGLE or t==E.ENTITY_SQUIRT) and f.variant<=1 and f.vx^2+f.vy^2>=7^2 then
+            -- DVEJ Z9P1 / s47_15: multi-dashes accelerate up to 17.5 units/tick.
+            -- Keep the initial heading and project full dash speed.
             local speed=sqrt(f.vx^2+f.vy^2)
-            local limit=max(speed,15.6)
+            local limit=max(speed,t==E.ENTITY_DINGLE and 17.6 or 17.0)
             f.pathX,f.pathY={},{}
             local distance=0
-            for t=1,21 do
-                distance=distance+min(limit,speed+0.75*t)
-                f.pathX[t],f.pathY[t]=f.x+distance*f.vx/speed,f.y+distance*f.vy/speed
+            for step=1,21 do
+                distance=distance+min(limit,speed+0.8*step)
+                f.pathX[step],f.pathY[step]=f.x+distance*f.vx/speed,f.y+distance*f.vy/speed
             end
             f.newSpeed=limit
-            if f.d<210 then s.urgent,s.chargeThreat=true,true end
+            if f.d<240 then s.urgent,s.chargeThreat=true,true end
         end
         if f.crowds and f.d<190 then s.needSpace=true end
         if t==E.ENTITY_MOMS_HEART and f.variant==1 and not s.build.melee then s.heart=f end
+        if s.attackWindows and t==E.ENTITY_SATAN and f.variant==0 and not s.build.melee then s.satan=f end
     end
-    if t==E.ENTITY_GEMINI and f.variant==0 and f.collides then s.gemini=f end
+    if t==E.ENTITY_GEMINI and (f.variant==0 or f.variant==2) and f.collides then s.gemini=f end
     if s.attackWindows and t==E.ENTITY_CHUB and f.collides then
         local anim=e:GetSprite():GetAnimation()
         if anim:find("^WalkNormal") or anim:find("^WalkAttack") then
@@ -677,7 +692,8 @@ local function enemy(s, e, room)
         s.nearest = min(s.nearest, f.d)
     end
     if e.EntityCollisionClass ~= EntityCollisionClass.ENTCOLL_NONE and e.CollisionDamage > 0 then
-        danger(s,f,"body",min(82,f.r), f.chaser and 1.55 or 1)
+        local heavy = f.chaser or (t==E.ENTITY_GEMINI and f.variant~=12) or t==E.ENTITY_ARMYFLY
+        danger(s,f,"body",min(82,f.r), heavy and 1.55 or 1)
     elseif s.attackWindows and f.collides and (f.boom or t==E.ENTITY_MULLIGAN and (f.variant==0 or f.variant==2))
         and not s.build.immune and not s.build.melee and s.build.range>=120 then
         -- 3Y1G KWJ4: no contact hazard was reported before a point-blank
@@ -698,10 +714,10 @@ local function explosiveImpact(s,p,h,bloat)
     for t=0,bloat and 20 or 40 do
         if z>=0 then
             local x,y=h.x+t*h.vx,h.y+t*h.vy
-            local lead=bloat and 3 or 5
+            local lead=bloat and 3 or 11
             local hit={x=x,y=y,vx=0,vy=0,safeFor=max(0,t-lead),expires=t+lead,sourceId=h.id}
             h.impact,h.airTime=hit,t
-            if not bloat and t>=6 and t<=30 and (s.p.x-x)^2+(s.p.y-y)^2<(125+14*s.build.moveSpeed)^2 then
+            if not bloat and t>=1 and t<=32 and (s.p.x-x)^2+(s.p.y-y)^2<(125+14*s.build.moveSpeed)^2 then
                 s.strikes=s.strikes or {}
                 hit.left=t
                 s.strikes[#s.strikes+1]=hit
@@ -778,10 +794,12 @@ local function laser(s,e)
         end
         -- Bloat and Vis side rays include the visual offset (-35 or
         -- -20) in the endpoint despite a 0 or 180 degree collision axis.
+        local ghostRay=e.SpawnerType==E.ENTITY_GEMINI and e.SpawnerVariant==12
+        if ghostRay then h.ghostLaser=true end
         local sideRay=(e.SpawnerType==E.ENTITY_PEEP and e.SpawnerVariant==1)
             or (e.SpawnerType==E.ENTITY_VIS and (e.SpawnerVariant==0 or e.SpawnerVariant==1))
-            or (e.SpawnerType==E.ENTITY_GLUTTONY and e.SpawnerVariant==0)
-            or (e.SpawnerType==E.ENTITY_GEMINI and e.SpawnerVariant==12)
+            or (e.SpawnerType==E.ENTITY_GLUTTONY and (e.SpawnerVariant==0 or e.SpawnerVariant==1))
+            or ghostRay
         if s.attackWindows and sideRay
             and e.Variant==1 and not l.IsActiveRotating and l.AngleDegrees
             and l.AngleDegrees%180==0 and e.PositionOffset
@@ -805,7 +823,14 @@ end
 
 local function effect(s,e)
     local v = e.Variant
-    if v==V.CRACK_THE_SKY and s.attackWindows then
+    if v==V.BOMB_EXPLOSION and s.attackWindows and not s.build.immune and (e.FrameCount or 0)<=10 then
+        local h=sample(e)
+        h.vx,h.vy=0,0
+        s.explosions=s.explosions or {}
+        s.explosions[#s.explosions+1]=h
+        danger(s,h,"blast",78,1.7)
+        if (h.x-s.p.x)^2+(h.y-s.p.y)^2<155^2 then s.urgent,s.bombAlert=true,true end
+    elseif v==V.CRACK_THE_SKY and s.attackWindows then
         -- 1000.19 is a floor strike, not the room exit or a line laser.
         -- Stay clear while the effect exists. Do not assume a fixed delay
         -- across subtypes, or dodge a friendly Holy Light proc.
@@ -949,7 +974,7 @@ function Sense.read(game, room, player, b, cfg, watchTnt)
     -- a common source at its midpoint before removing a render offset.
     if s.sideRays and #s.sideRays>=2 then
         for _,f in ipairs(s.foes) do
-            if f.type==E.ENTITY_VIS and f.variant==1 then
+            if (f.type==E.ENTITY_VIS or f.type==E.ENTITY_GLUTTONY) and f.variant==1 then
                 local left,right
                 for _,ray in ipairs(s.sideRays) do
                     if math.abs(ray.y-f.y)<2 and math.abs(ray.x-f.x)<12 then

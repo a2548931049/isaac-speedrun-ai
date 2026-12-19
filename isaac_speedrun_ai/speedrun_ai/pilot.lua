@@ -50,7 +50,7 @@ local function staleGoal(m,g,s,route)
     if not w or s.time-w.last>30 then
         w={at=s.time,dist=distance,left=left}
         m.watch[g.key]=w
-    elseif left<w.left-12 or (left<=w.left and distance<w.dist-7) then
+    elseif left<w.left-12 or (left<=w.left and distance<w.dist-7) or s.bombAlert then
         w.at,w.dist,w.left=s.time,distance,left
     end
     w.last=s.time
@@ -214,7 +214,7 @@ function Pilot:tick(game, player)
             m.goal,m.refresh=nil,0
         end
     end
-    if not self.arena or self.arena.flying ~= s.build.flying or s.time >= m.refresh then
+    if not self.arena or self.arena.flying ~= s.build.flying or s.explosions or s.time >= m.refresh then
         self.arena = Arena.new(room,s.build.flying)
         m.refresh = s.time + (s.fight and 13 or 8)
         m.planAt = 0

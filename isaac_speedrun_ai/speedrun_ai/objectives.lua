@@ -87,6 +87,39 @@ function O.costs(s,a)
             end
         end
     end
+    if s.attackWindows and not s.build.immune and (a.hasTnt or #s.tnt>0) and (#s.bombs>0 or s.explosions) then
+        local seenChain={}
+        local function propagate(src,safeFor)
+            local chain=Blast.chain(s,a,src,114)
+            if #chain<=1 then return end
+            for k=2,#chain do
+                local c=chain[k]
+                local key=c.i or c.id
+                if key and not seenChain[key] then
+                    seenChain[key]=true
+                    local center=c.i or a:index(c.x,c.y)
+                    for row=-2,2 do
+                        for col=-2,2 do
+                            local idx=center+row*a.width+col
+                            local cell=a.cells[idx]
+                            if cell and (cell.x-c.x)^2+(cell.y-c.y)^2<94^2 then
+                                cost[idx]=max(cost[idx] or 0,48)
+                            end
+                        end
+                    end
+                    s.hazards[#s.hazards+1]={x=c.x,y=c.y,vx=0,vy=0,r=88,
+                        hazard="blast",weight=1.65,safeFor=safeFor}
+                    if (s.p.x-c.x)^2+(s.p.y-c.y)^2<(132+10*s.build.moveSpeed)^2 then
+                        s.urgent,s.bombAlert=true,true
+                    end
+                end
+            end
+        end
+        for _,ex in ipairs(s.explosions or {}) do propagate(ex,0) end
+        for _,b in ipairs(s.bombs) do
+            propagate(b,max(0,26-(b.age or 30)))
+        end
+    end
     return cost
 end
 

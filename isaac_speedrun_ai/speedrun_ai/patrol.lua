@@ -267,6 +267,7 @@ function Patrol.steer(s,a,m,g,cost,cfg)
     local field=a:flood(g.x,g.y,cost,nil,nil,true)
     if not field.dist[start] then return nil end
     local r,margin=min(15,max(8,p.r)),10*cfg.caution
+    while r>2 and not a:free(p.x,p.y,r,field.start) do r=max(2,r-1) end
     local front={{x=p.x,y=p.y,vx=p.vx,vy=p.vy,loss=0}}
     for k=0,horizon-4,4 do
         local options,seen={},{}

@@ -13,8 +13,11 @@ local function approach(s,a,mem,runner,ghost)
     local wall=side>0 and a.y0+(a.size/a.width-1)*40-20-p.r or a.y0+20+p.r
     local room=side*(wall-ghost.y)-p.r-19
     local plan=mem.twinCover
-    if not plan or plan.id~=runner.id or plan.ghost~=ghost.id or plan.at~=s.time-1 then
+    if plan and (plan.id~=runner.id or plan.ghost~=ghost.id or s.time-plan.at>9
+        or s.time-(plan.started or s.time)>62) then
         plan=nil
+    end
+    if not plan then
         for _,z in ipairs(a.obstacles) do
             -- Start only with a full tile of lead beyond the far face.
             local lateral=(p.x-z.x)*sign
@@ -22,7 +25,7 @@ local function approach(s,a,mem,runner,ghost)
             if room<120 and z.kind==GridEntityType.GRID_ROCK and lateral>=p.r+20 and lateral<100
                 and offset>0 and offset<65 and (z.x-runner.x)*sign>60
                 and (p.y-z.y)*side>0 and (z.y-ghost.y)*side>54+20+p.r then
-                plan={id=runner.id,i=z.i,sign=sign,side=side}
+                plan={id=runner.id,i=z.i,sign=sign,side=side,started=s.time}
                 break
             end
         end
@@ -40,7 +43,7 @@ local function approach(s,a,mem,runner,ghost)
         -- across the approach. Turning sooner can pin us to the wall.
         if side*(runner.y-p.y)<runner.r+p.r then return end
         if room>=100 or edge>=p.r*0.5 or runner.vx*sign<=3 or abs(runner.x-p.x)<=2*abs(runner.y-p.y) then return end
-        plan={id=runner.id,side=side}
+        plan={id=runner.id,side=side,started=s.time}
     end
     if side~=plan.side then return end
     local rock=plan.i and a.cells[plan.i]
@@ -145,8 +148,14 @@ local function steer(s,a,m,h,g,accelerate)
     -- that an early reversal can spoil. Require more space to turn.
     local lead=s.build.moveSpeed>1.7*abs(h.vx) and 4 or 2.5
     local plan=m.twinSlide
-    if not plan or plan.id~=h.id or plan.ghost~=g.id or plan.last~=s.time-1 then
-        plan=nil
+    if plan then
+        local z0=a.cells[plan.c]
+        if plan.id~=h.id or plan.ghost~=g.id or s.time-plan.last>9 or s.time-plan.start>62
+            or not z0 or (s.time-plan.last>1 and (p.y-z0.y)*side< -12 and not plan.run) then
+            plan=nil
+        end
+    end
+    if not plan then
         for _,z in ipairs(a.obstacles) do
             local dx=(p.x-z.x)*sign
             local width=(wall-z.x)*sign-20-2*p.r
@@ -224,6 +233,9 @@ function Twins.prepare(s,a,mem,cost,accelerate)
     local warned=false
     for _,h in ipairs(s.hazards) do
         if h.hazard=="beam" and h.sourceId==ghost.id and not h.id then warned=true
+        elseif h.hazard=="beam" and h.ghostLaser and abs(h.y-ghost.y)<8 then
+            -- Keep cover slide continuous across 79.12's own horizontal pulse
+            -- while clearStep still verifies live clearance from ghost.y.
         elseif h.hazard~="body" and h.hazard~="pool" then return end
     end
     if not warned then return end
