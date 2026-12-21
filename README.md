@@ -4,9 +4,9 @@
 
 面向 PC 版《以撒的结合：忏悔》的单人 Lua Mod。进入一局后按 **F7**，AI 会从当前房间开始接手整局。默认追求尽快达成可用结局。它不需要另开程序、联网、调试控制台或 REPENTOGON。实机和离线验证的范围见[验证记录](TEST_REPORT.md)。
 
-**[1.1.47 离线候选](dist/IsaacSpeedrunAI-1.1.47.zip) · [双首领验证与退步](docs/four-146/README.md) · [逐帧走位](docs/four-146/index.html) · [1.1.35 演示包](dist/IsaacSpeedrunAI-1.1.35.zip) · [演示复盘与退步](docs/four-137/README.md) · [开发交接](HANDOFF.md)**
+**[1.1.59 实测包](dist/IsaacSpeedrunAI-1.1.59.zip) · [阶段报告](docs/four-159/README.md) · [走位对照](docs/four-159/index.html) · [五版实机报告](docs/four-158/README.md) · [首伤与同起点对照](docs/four-158/review.md) · [逐帧走位](docs/four-155/index.html) · [离线优化与反例](docs/four-155/README.md) · [1.1.35 演示包](dist/IsaacSpeedrunAI-1.1.35.zip) · [演示复盘与退步](docs/four-137/README.md) · [开发交接](HANDOFF.md)**
 
-当前目标是稳定无伤进入第四层。[原速对照](docs/four-132/README.md)中 1.1.31 达标 2/3，1.1.32 达标 1/3。1.1.35 单独展示的原速新局无伤到第四层，最终在第十层阵亡。日常安装已升级至 1.1.47，尚未实机验证。在 1,024 个双首领模拟起点中，60 帧无接触数从 89 提高到 466，光束压力组新增一次接触。
+当前目标是稳定无伤进入第四层。[原速对照](docs/four-132/README.md)中 1.1.31 达标 2/3，1.1.32 达标 1/3。1.1.35 单独展示的原速新局无伤到第四层，最终在第十层阵亡。日常安装保持 1.1.58。本次 [7 倍交替对照](docs/four-159/README.md)按用户要求提前结束，完整 20 轮中，1.1.58 无伤进四层 7/20，1.1.59 为 11/20，另有旧版 1 局人工中断。训练场无伤清房 14/24 → 21/24。尚未原速验收。
 
 此前 1.1.30 在敌人变速时同时评估直行和两侧转弯，1.1.31 修正清房后绕地刺拾取的走位。[上一轮原速对照](docs/four-130/README.md)和[转弯走位图](docs/four-130/first-hit/index.html)保留独立的测试记录。
 
@@ -14,7 +14,7 @@
 
 **整局无伤已有实机记录。** [AI 1.1.22](dist/IsaacSpeedrunAI-1.1.22.zip) 在随机新局 `Z4Z8 ZMPP` 从第一帧自动打到教堂结局。游戏内 14 分 20.3 秒，50 个战斗段，0 次伤害回调、0 次掉血、0 次接管中断。这局使用了训练加速。原速整局尚未无伤。打开[逐房轨迹](docs/no-hit/z4z8zmpp.html)或[逐版验证记录](TEST_REPORT.md)查看实际结果。
 
-**指定房间反复训练**可使用 [Isaac Arena 0.1.4 与 AI 1.1.45 一体包](dist/IsaacArena-0.1.4-AI-1.1.45.zip)，或 [1.1.39 对照包](dist/IsaacArena-0.1.4-AI-1.1.39.zip)。训练场已内置 Isaac Training，只启用训练场，在隔离的普通以撒新局起始房按 **F2**，**F3** 中止。F2 会重开当前局。默认在第二层 `1.121` 房间用 7 倍档打 10 场，每场 3 只追击怪。可指定每只怪的起点，按帧采集 NPC 轨迹、父子关系、血量和玩家运动。下次启动游戏前双击 [导出训练战报](Run-ArenaReport.cmd)。详见[配置和操作](docs/arena.md)。
+**指定房间反复训练**可使用 [Isaac Arena 0.1.4 与 AI 1.1.59 一体包](dist/IsaacArena-0.1.4-AI-1.1.59.zip)，或 [1.1.52 对照包](dist/IsaacArena-0.1.4-AI-1.1.52.zip)。训练场已内置 Isaac Training，只启用训练场，在隔离的普通以撒新局起始房按 **F2**，**F3** 中止。F2 会重开当前局。默认在第二层 `1.121` 房间用 7 倍档打 10 场，每场 3 只追击怪。可指定每只怪的起点，按帧采集 NPC 轨迹、父子关系、血量和玩家运动。下次启动游戏前双击 [导出训练战报](Run-ArenaReport.cmd)。详见[配置和操作](docs/arena.md)。
 
 **随机新局初筛**用 [Isaac Training 0.1.1](dist/IsaacTraining-0.1.1.zip) 配合 AI，关闭 Isaac Arena。后台批测按[加速测试流程](docs/training.md#开发默认流程)准备自动 7 倍副本。普通包默认关闭加速，初始档位为 2 倍。在隔离测试局中先按 **F7** 开 AI，**F10** 预选 7 倍，**F9** 开关加速。看左下角的实测倍率和受限原因。正式无伤成绩用原速单独验收。
 
@@ -82,7 +82,7 @@
 
 ## 使用
 
-1. 退出游戏，把 [1.1.47 候选包](dist/IsaacSpeedrunAI-1.1.47.zip) 解压到游戏的 `mods` 目录。也可以直接复制整个 `isaac_speedrun_ai` 目录。正确层级是 `mods/isaac_speedrun_ai/main.lua`。升级时先保留自行修改过的配置，再覆盖同名目录。也可使用 [1.1.0 发行包](dist/IsaacSpeedrunAI-1.1.0.zip)。
+1. 退出游戏，把 [1.1.59 实测包](dist/IsaacSpeedrunAI-1.1.59.zip) 解压到游戏的 `mods` 目录。也可以直接复制整个 `isaac_speedrun_ai` 目录。正确层级是 `mods/isaac_speedrun_ai/main.lua`。升级时先保留自行修改过的配置，再覆盖同名目录。也可使用 [1.1.52 实机对照包](dist/IsaacSpeedrunAI-1.1.52.zip)。
 2. 重启游戏，在“模组”菜单中启用 **Isaac Speedrun AI**。选择存档和角色，新开一局或继续游戏。
 3. 角色可操作后按 **F7**，确认左上角显示 `AI: ON`。再按一次变为 `AI: OFF`。可以中途接手处理任何特殊情况，再按键继续自动游玩。
 

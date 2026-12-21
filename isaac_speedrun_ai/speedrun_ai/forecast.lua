@@ -21,24 +21,99 @@ local cues={
     [E.ENTITY_SQUIRT]={Attack01={last=36,release=37,pace=16.5,lead=5}},
 }
 
-function Forecast.needs(t)
-    return cues[t]~=nil or t==E.ENTITY_SISTERS_VIS or t==E.ENTITY_CONJOINED_FATTY
+function Forecast.needs(t,variant)
+    if t==E.ENTITY_FATTY then return variant==0 end
+    if t==E.ENTITY_HOPPER then return not variant or variant<=1 end
+    if t==E.ENTITY_RAGLING or t==E.ENTITY_BIG_HORN then return variant==1 end
+    if t==E.ENTITY_BIGSPIDER or t==E.ENTITY_TICKING_SPIDER then return variant==0 end
+    if t==E.ENTITY_THE_HAUNT and variant==10 then return true end
+    if t==E.ENTITY_GURGLING then return variant==1 or variant==2 end
+    if t==E.ENTITY_CHUB then return variant==2 end
+    if t==E.ENTITY_DINGLE then return not variant or variant<=1 end
+    if variant and variant~=0 and t~=E.ENTITY_WIDOW then return false end
+    return cues[t]~=nil or t==E.ENTITY_POLYCEPHALUS or t==E.ENTITY_POOTER
+        or t==E.ENTITY_FAMINE or t==E.ENTITY_SISTERS_VIS or t==E.ENTITY_CONJOINED_FATTY
         or t==E.ENTITY_FAT_SACK or t==E.ENTITY_ETERNALFLY or t==E.ENTITY_WIDOW
         or t==E.ENTITY_REAP_CREEP or t==E.ENTITY_RING_OF_FLIES
 end
 
 function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
+    if f.type==E.ENTITY_BIG_HORN and f.variant==1 then
+        if anim=="HandSlap" and frame and frame<=31 then f.slap=frame end
+        return
+    end
+    if f.type==E.ENTITY_RAGLING or f.type==E.ENTITY_BIGSPIDER or f.type==E.ENTITY_TICKING_SPIDER then
+        if not frame or not x or not y or x<=0 or y<=0 then return end
+        if f.type==E.ENTITY_BIGSPIDER and (anim=="Walk" or anim=="Idle") then
+            f.dartX,f.dartY=x,y
+        elseif f.type==E.ENTITY_TICKING_SPIDER and anim=="Jump" and frame>=1 and frame<=17 then
+            f.airX,f.airY,f.airFrame=x,y,frame
+        elseif f.type==E.ENTITY_RAGLING and f.variant==1 and anim=="Hop" then
+            f.ragX,f.ragY,f.ragFrame=x,y,frame
+        end
+        return
+    end
+    if f.type==E.ENTITY_HOPPER and anim=="Hop" and frame and x and y and x>0 and y>0 then
+        f.hopMark,f.hopY,f.hopFrame=x,y,frame
+        return
+    end
+    if f.type==E.ENTITY_FATTY and f.variant==0 and frame and frame>=1 and frame<=25
+        and (anim=="AttackVert" or anim=="AttackHori") then
+        f.pushIn=max(0,22-frame)
+        return
+    end
+    if f.type==E.ENTITY_THE_HAUNT and f.variant==10 then
+        if anim=="Shoot" and frame and frame>=0 and frame<6 then f.spitIn=6-frame end
+        return
+    end
     local profile=cues[f.type]
     if profile then
         f.releaseIn,f.dashPace,f.spread,f.column,f.windupLead=nil,nil,nil,nil,nil
         local cue=profile[anim]
-        if cue and f.variant==0 and frame and frame>=0 and frame<=cue.last
+        local dangle=f.type==E.ENTITY_DINGLE and f.variant==1
+        if dangle and anim=="Slide" and f.sub==0 then f.slide=true end
+        if dangle and anim=="Whistle" and frame and frame>=0 and frame<18 then
+            f.whistleIn=18-frame
+        end
+        if cue and (f.variant==0 or dangle) and frame and frame>=0
+            and (frame<=cue.last or dangle and anim=="Slide" and frame==cue.release)
             and (not cue.pace or f.vx^2+f.vy^2<8^2) then
             local pace=cue.pace
             local lead=cue.lead
-            if f.type==E.ENTITY_DINGLE and f.sub==2 and pace then pace,lead=21,4 end
+            if dangle then pace,lead=17,4
+            elseif f.type==E.ENTITY_DINGLE and f.sub==2 and pace then pace,lead=21,4 end
             f.releaseIn,f.dashPace,f.spread,f.column=cue.release-frame,pace,cue.spread,cue.column
             f.windupLead=lead
+        end
+        return
+    end
+    if f.type==E.ENTITY_FAMINE and f.variant==0 and frame then
+        if (anim=="AttackDashStart" and frame>=8) or anim=="AttackDash" then
+            f.riderIn=anim=="AttackDash" and 0 or max(0,24-frame)
+        end
+        return
+    end
+    if f.type==E.ENTITY_POLYCEPHALUS and f.variant==0 then
+        f.buried=anim=="Dirt"
+        return
+    end
+    if f.type==E.ENTITY_POOTER and f.variant==0 then
+        if anim=="Attack" and frame and frame>=0 and frame<7 then f.spitIn=7-frame end
+        return
+    end
+    if (f.variant==2 or f.type==E.ENTITY_GURGLING and f.variant==1) and v1x and v1y and anim then
+        local length=v1x*v1x+v1y*v1y
+        -- The first Charge sprite can still point along the old walk.
+        -- Conversely, V1 stays set even after Stop. Require both cues.
+        if f.type==E.ENTITY_GURGLING and f.variant==2 and anim=="Stop" and frame and frame<=7 then
+            -- Four Dips spawn about 38 pixels out on the cardinal axes
+            -- at Stop 8, already travelling at up to 20 pixels per tick.
+            f.dipsIn=8-frame
+        elseif f.type==E.ENTITY_GURGLING and anim:find("^Charge")
+            and abs(length-(f.variant==1 and 1.95 or 1.3)^2)<0.2 then
+            f.rushX,f.rushY=v1x,v1y
+        elseif f.type==E.ENTITY_CHUB and anim:find("^WalkAttack") and abs(length-1)<0.05 then
+            f.rushX,f.rushY=v1x,v1y
         end
         return
     end
@@ -71,6 +146,84 @@ function Forecast.observe(f,anim,frame,x,y,attached,v1x,v1y)
     end
 end
 
+-- Mega Maw emits rings of four at speeds 4..10. The velocity field
+-- excludes a lateral displacement whose phase advances by two per ring.
+-- Its spirals instead move by the current velocity, then turn to a fixed
+-- angle from the new radial direction. Only use the observed patterns.
+local cw=ProjectileFlags.ORBIT_CW | ProjectileFlags.NO_WALL_COLLIDE
+local ccw=ProjectileFlags.ORBIT_CCW | ProjectileFlags.NO_WALL_COLLIDE
+local friendlyFire=ProjectileFlags.HIT_ENEMIES
+function Forecast.projectile(h,source,flags,age)
+    if source~=E.ENTITY_MEGA_MAW or not flags or not age or age<0 or age>180 then return end
+    if flags==(ProjectileFlags.MEGA_WIGGLE | ProjectileFlags.NO_WALL_COLLIDE) then
+        local speed=sqrt(h.vx^2+h.vy^2)
+        local ring=math.floor(speed+0.5)
+        if ring>=4 and ring<=10 and abs(speed-ring)<0.01 then
+            h.wiggleAge=age+2*(ring-4)
+            h.newSpeed=speed+4
+        end
+    elseif flags==(cw | friendlyFire) then
+        h.spiralAge=age
+    elseif flags==cw or flags==ccw or flags==(ccw | friendlyFire) or flags==(cw | ccw | friendlyFire) then
+        -- FireRing has a fast variant and a counter-rotating inner ring.
+        -- The inner shots carry BOTH bits, but turn counter-clockwise.
+        local speed=(flags==cw or flags==ccw) and 15 or flags==(ccw | friendlyFire) and 10.5 or 7.35
+        if abs(sqrt(h.vx^2+h.vy^2)-speed)<0.05 then
+            h.spiralAge,h.reverseOrbit=age,flags~=cw
+        end
+    end
+end
+
+-- In units of one step, the radial and tangential velocity components
+-- are 1/sqrt(5) and 2/sqrt(5). The turn depends only on the bullet age.
+local turnCos,turnSin={},{}
+local radial,unit=0,1/sqrt(5)
+for i=0,200 do
+    local x,y=radial+unit,2*unit
+    radial=sqrt(x*x+y*y)
+    turnCos[i],turnSin[i]=x/radial,y/radial
+end
+
+local function volleyPath(h)
+    local x,y,vx,vy=h.x,h.y,h.vx,h.vy
+    local age=h.wiggleAge
+    h.pathX,h.pathY={},{}
+    if age then
+        local norm=sqrt(vx*vx+vy*vy)
+        for t=1,21 do
+            local k=age+t
+            local side=(3+0.04*k)*cos(k*math.pi/15)/norm
+            x,y=x+vx+vy*side,y+vy-vx*side
+            h.pathX[t],h.pathY[t]=x,y
+        end
+    else
+        local sign=h.reverseOrbit and -1 or 1
+        for t=1,21 do
+            x,y=x+vx,y+vy
+            h.pathX[t],h.pathY[t]=x,y
+            local k=h.spiralAge+t-1
+            local c,u=turnCos[k],sign*turnSin[k]
+            vx,vy=vx*c-vy*u,vy*c+vx*u
+        end
+    end
+end
+
+-- Hopper's first four Hop frames have one tenth of the usual pull.
+-- Keep using the observed velocity after knockback. The approach to
+-- the target slows down on short hops and can exceed 24 on long ones.
+function Forecast.hop(h,f,tx,ty,frame)
+    local x,y,vx,vy=f.x,f.y,f.vx,f.vy
+    for t=1,21 do
+        local pull=frame+t<=4 and 0.0035 or 0.035
+        vx,vy=0.7*vx+(tx-x)*pull,0.7*vy+(ty-y)*pull
+        x,y=x+vx,y+vy
+        h.pathX[t],h.pathY[t]=x,y
+    end
+    -- A deflection during takeoff can move the crossing several units.
+    -- Retain the launch buffer until the first fast steps are observable.
+    h.r=f.r+(frame<=7 and 9 or 0)
+end
+
 -- Widow doesn't expose a landing position. In W0FR 8SPG, Jump 8..19
 -- followed v' = 0.72 v + 0.90 V1. At 20 it regained collision while
 -- still sliding. Reserve that short slide too, not the whole flight.
@@ -97,6 +250,58 @@ local function zone(s,f,x,y,r,delay)
     local h={hazard="landing",sourceId=f.id,x=x,y=y,r=r,weight=1.65,vx=0,vy=0,safeFor=delay}
     s.hazards[#s.hazards+1]=h
     if (s.p.x-x)^2+(s.p.y-y)^2<(s.p.r+r+32)^2 then s.chargeThreat,s.urgent=true,true end
+end
+
+-- Rebuild only the path that can be inferred from the current mark.
+-- The first body with active collision can already be a step from a hit.
+local function approach(s,f)
+    if s.build.melee or s.p.inv>4 or f.d>285 then return end
+    if f.slap then
+        -- The palm advances before the impact. A body-sized circle
+        -- alone misses the area of its slap, even on the damage tick.
+        if f.d<190 then
+            zone(s,f,f.x,f.y,58+min(36,3*max(0,26-max(12,f.slap))),max(0,22-f.slap))
+            s.urgent,s.chargeThreat=true,true
+        end
+        return
+    end
+    local x,y,vx,vy=f.x,f.y,f.vx,f.vy
+    local h={hazard="landing",sourceId=f.id,x=x,y=y,vx=vx,vy=vy,
+        r=f.r+6,weight=1.6,pathX={},pathY={}}
+    if f.airFrame then
+        -- The visible target precedes the impulse. On takeoff use
+        -- measured velocity instead, including any late deflection.
+        h.safeFor=max(0,16-f.airFrame)
+        h.expires=h.safeFor+8
+        h.r=f.r+13
+        if f.airFrame<8 then vx,vy=(f.airX-x)*0.08,(f.airY-y)*0.08 end
+    elseif f.ragFrame then
+        h.r=f.r+(f.ragFrame<=8 and 14 or 6)
+    elseif not f.collides then return end
+    local stopped=false
+    for t=1,21 do
+        if f.airFrame then
+            local tick=f.airFrame+t
+            if tick>=18 then vx,vy=0.8*vx,0.8*vy end
+            if tick>=8 then x,y=x+vx,y+vy end
+        elseif f.ragFrame then
+            local pull=f.ragFrame+t<=5 and 0.0035 or 0.035
+            vx,vy=0.7*vx+pull*(f.ragX-x),0.7*vy+pull*(f.ragY-y)
+            x,y=x+vx,y+vy
+        else
+            local dx,dy=f.dartX-x,f.dartY-y
+            local d=sqrt(dx*dx+dy*dy)
+            if d<8 or dx*vx+dy*vy< -6*d then stopped=true end
+            local k=stopped and 0 or 3.6/max(1,d)
+            vx,vy=0.6*vx+dx*k,0.6*vy+dy*k
+            x,y=x+vx,y+vy
+        end
+        h.pathX[t],h.pathY[t]=x,y
+        if t>(h.safeFor or 0) and t<=14 and (x-s.p.x)^2+(y-s.p.y)^2<(s.p.r+h.r+45)^2 then
+            s.chargeThreat,s.urgent=true,true
+        end
+    end
+    s.hazards[#s.hazards+1]=h
 end
 
 local function ground(s,f)
@@ -154,6 +359,7 @@ local function ringFly(s,h,old)
         local dx,dy=h.ringX-old.cx,h.ringY-old.cy
         if dx*dx+dy*dy<=36 then vcx,vcy=dx,dy end
     end
+    h.centreVX,h.centreVY=vcx,vcy
     local ux,uy=h.vx-vcx,h.vy-vcy
     local omega=(rx*uy-ry*ux)/(r*r)
     if abs(omega)<0.025 or abs(omega)>0.22 then return sample end
@@ -194,6 +400,17 @@ local function slide(h,old)
     return a
 end
 
+local function openSide(arena,p,x,y,nx,ny,reach)
+    local pad=20+p.r
+    local function inside(sign)
+        local u,v=x+sign*ny*reach,y-sign*nx*reach
+        return u>=arena.x0+pad and u<=arena.x0+(arena.width-1)*40-pad
+            and v>=arena.y0+pad and v<=arena.y0+(arena.size/arena.width-1)*40-pad
+    end
+    local left,right=inside(1),inside(-1)
+    if left~=right then return left and 1 or -1 end
+end
+
 -- Until launch, the direction of a targeted dash can still change. Favour
 -- a lateral exit from the current bearing, without adding a fictitious hit.
 -- A scatter with no observed aim point instead needs space on all sides.
@@ -214,6 +431,14 @@ local function prepareAttack(s,f,arena)
         -- steps of travel and release the preference when the cue ends.
         radius=radius+min(20,2*speed)
     end
+    if f.type==E.ENTITY_DINGLE and f.variant==1 and d<260 then
+        s.slideThreat=true
+    end
+    if f.type==E.ENTITY_DINGLE and f.variant==1 and f.releaseIn<=5 then
+        -- Reserve almost one dash step of lateral room on the final
+        -- slide cue without increasing the incentive to back up.
+        radius=radius+14
+    end
     local eta=max(0,f.releaseIn)
     if f.dashPace then eta=eta+max(0,d-radius)/f.dashPace end
     -- Start steering sooner without changing the expected arrival time.
@@ -227,15 +452,7 @@ local function prepareAttack(s,f,arena)
         sweep=f.vx*min(8,eta)
         if dx<min(0,sweep)-radius-50 or dx>max(0,sweep)+radius+50 then return end
     elseif arena and f.dashPace and not f.spread then
-        local nx,ny=dx/d,dy/d
-        local reach=radius+10
-        local left,right=arena.x0+20+p.r,arena.x0+(arena.width-1)*40-20-p.r
-        local top,bottom=arena.y0+20+p.r,arena.y0+(arena.size/arena.width-1)*40-20-p.r
-        local function inBounds(ux,uy) return ux>=left and ux<=right and uy>=top and uy<=bottom end
-        local posOk=inBounds(f.x+reach*ny,f.y-reach*nx)
-        local negOk=inBounds(f.x-reach*ny,f.y+reach*nx)
-        if posOk and not negOk then side=1
-        elseif negOk and not posOk then side=-1 end
+        side=openSide(arena,p,f.x,f.y,dx/d,dy/d,radius+10)
     end
     local a=s.preparing or {}
     s.preparing=a
@@ -254,6 +471,11 @@ function Forecast.cost(warnings,x,y,t)
         -- Retain a gradient inside the scatter radius. A saturated penalty
         -- there leaves the controller no incentive to start withdrawing.
         local cost=(w.spread or w.sweep) and min(480,7*short) or min(240,short*short*0.10)
+        if w.whistle then cost=min(1200,14*short) end
+        -- A saturated lane cost cannot distinguish braking from moving
+        -- deeper into the narrow side. Preserve the inward gradient.
+        if w.rider and w.side then cost=cost+8*max(0,short-35) end
+        if w.dangle then cost=cost+10*max(0,short-30) end
         if w.reserve then
             cost=cost+min(300,4*max(0,w.reserve-sqrt(dx*dx+dy*dy)))
         end
@@ -353,7 +575,7 @@ end
 -- Long-range chained dashes (Dingle / Squirt) exceed the 14-tick contact
 -- horizon when outrunning straight down the dash ray. Price staying in
 -- front of the dash so Isaac sidesteps perpendicular immediately.
-local function fastDash(s,f)
+local function fastDash(s,f,arena)
     if not f.collides or s.p.inv>0 or s.build.melee then return end
     local speed=sqrt(f.vx*f.vx+f.vy*f.vy)
     if speed<7.5 then return end
@@ -361,10 +583,154 @@ local function fastDash(s,f)
     local dx,dy=s.p.x-f.x,s.p.y-f.y
     local span=speed>=16 and 325 or 285
     local along=dx*nx+dy*ny
+    if f.slide and along>0 and along<240 then s.slideThreat=true end
+    -- A slide can still curve after launch. Re-evaluate the exit at
+    -- the player's projection onto the measured lane, not its origin.
+    if f.slide and arena and along>0 and along<260 and abs(dx*ny-dy*nx)<76 then
+        local side=openSide(arena,s.p,f.x+along*nx,f.y+along*ny,nx,ny,46)
+        if side then
+            local list=s.preparing or {}
+            list[#list+1]={x=f.x,y=f.y,nx=nx,ny=ny,side=side,r=50,at=0,lead=0,dangle=true,reserve=175}
+            s.preparing,s.urgent,s.chargeThreat,s.slideThreat=list,true,true,true
+        end
+    end
     if along<=0 or along>=span or abs(dx*ny-dy*nx)>s.p.r+f.r+36 then return end
     s.bombLanes=s.bombLanes or {}
     s.bombLanes[#s.bombLanes+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=s.p.r+f.r+22,span=span}
     s.urgent,s.chargeThreat=true,true
+end
+
+-- Famine's momentum switches signs during AttackDashStart. Commit to
+-- leaving the horizontal lane through the handoff to the moving body.
+local function riderLane(s,f,arena)
+    if not f.collides or s.build.melee or s.p.inv>0 then return end
+    local dx,dy=s.p.x-f.x,s.p.y-f.y
+    if abs(dy)>115 or abs(dx)>345 or (abs(f.vx)>8 and dx*f.vx<0) then return end
+    -- During a pass a sudden vertical kick dies out much faster than
+    -- the ordinary bob. Extending it linearly can send an established
+    -- sidestep back across the body. Keep the measured horizontal pace.
+    if abs(f.vx)>8 and abs(f.vy)>2 and s.p.vy*f.vy>0
+        and abs(s.p.vy)>0.2*s.build.moveSpeed and not f.pathX then
+        f.pathX,f.pathY={},{}
+        for t=1,21 do
+            f.pathX[t]=f.x+t*f.vx
+            f.pathY[t]=f.y+f.vy*min(0.8*t,2.5)
+        end
+    end
+    local eta=f.riderIn+max(0,abs(dx)-f.r-s.p.r)/14
+    local body=f.r+s.p.r
+    local winding=abs(f.vx)<8
+    local reach=body+21
+    local side
+    -- Allow for vertical drift during the windup. Once moving, don't
+    -- reverse an established sidestep back across the rider.
+    if arena and abs(dy)<(winding and body or body*0.7) then
+        local lane=f.y+(winding and max(-18,min(18,f.vy*min(6,eta))) or 0)
+        local width=winding and reach+5 or body+8
+        if lane-arena.y0-20-s.p.r<width then side=-1
+        elseif arena.y0+(arena.size/arena.width-1)*40-20-s.p.r-lane<width then side=1 end
+    end
+    -- An early full retreat on every pass loses the entire return shot.
+    -- Keep extra lead for slow builds and when only one side is open.
+    if eta>(side and 22 or 15+max(0,8.7-s.build.moveSpeed)) then return end
+    local list=s.preparing or {}
+    list[#list+1]={x=f.x,y=f.y,nx=1,ny=0,r=reach,at=eta,lead=side and 6 or 4,side=side,rider=true}
+    if not s.incoming and #s.foes==1 then
+        s.riderAim=s.build.moveSpeed<8 and 0.8 or 0.9
+    end
+    s.preparing,s.chargeThreat,s.urgent=list,true,true
+end
+
+-- A Turdling retains its lateral inertia as it accelerates along V1.
+-- Carrion Queen can deflect sharply. Use V1 during acceleration and
+-- resume the observed body's sweep as soon as she is up to speed.
+local function rushLane(s,f,arena)
+    if not f.collides or s.build.melee or s.p.inv>0 then return end
+    local turdling=f.type==E.ENTITY_GURGLING
+    local vx,vy=f.rushX,f.rushY
+    local norm=sqrt(vx*vx+vy*vy)
+    local nx,ny=vx/norm,vy/norm
+    local dx,dy=s.p.x-f.x,s.p.y-f.y
+    local along=dx*nx+dy*ny
+    if along< -f.r or along>245 or abs(dx*ny-dy*nx)>100 then return end
+    if turdling or (along>0 and f.vx*nx+f.vy*ny<8) then
+        local x,y,u,v=f.x,f.y,f.vx,f.vy
+        -- 5.3273: v' = 0.72 v + 2.96 V1 before the first deflection.
+        local drag,drive=turdling and 0.9 or 0.72,turdling and 1 or 2.96
+        f.pathX,f.pathY={},{}
+        for t=1,21 do
+            u,v=drag*u+drive*vx,drag*v+drive*vy
+            x,y=x+u,y+v
+            f.pathX[t],f.pathY[t]=x,y
+        end
+    end
+    if turdling then
+        local lanes=s.bombLanes or {}
+        lanes[#lanes+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=s.p.r+f.r+20,span=245}
+        s.bombLanes=lanes
+    else
+        -- Commit to one side of the head after accounting for both
+        -- bodies' existing lateral momentum. Leave space for the tail.
+        local p=s.p
+        local cross=(dx+6*p.vx-2*f.vx)*ny-(dy+6*p.vy-2*f.vy)*nx
+        local side=cross>=0 and 1 or -1
+        local cx,cy=f.x+along*nx,f.y+along*ny
+        if arena and not arena:free(cx+side*ny*46,cy-side*nx*46,p.r)
+            and arena:free(cx-side*ny*46,cy+side*nx*46,p.r) then side=-side end
+        local list=s.preparing or {}
+        list[#list+1]={x=f.x,y=f.y,nx=nx,ny=ny,r=p.r+f.r+38,at=0,lead=0,side=side}
+        s.preparing=list
+    end
+    s.urgent,s.chargeThreat=true,true
+end
+
+-- Leave the diagonal gaps open. After roughly three steps the Dips
+-- have slowed or bounced and their actual positions take precedence.
+local axes={{1,0},{-1,0},{0,1},{0,-1}}
+local function dipBurst(s,f)
+    if not f.collides or f.d>=175 or s.build.melee or s.p.inv>0 then return end
+    for _,axis in ipairs(axes) do
+        local dx,dy=axis[1],axis[2]
+        local h={x=f.x+38*dx,y=f.y+38*dy,vx=0,vy=0,weight=1,hazard="landing",
+            sourceId=f.id,r=12,safeFor=f.dipsIn-1,expires=f.dipsIn+5,pathX={},pathY={}}
+        for t=1,21 do
+            local d=min(45,max(0,t-f.dipsIn)*16)
+            h.pathX[t],h.pathY[t]=h.x+dx*d,h.y+dy*d
+        end
+        s.hazards[#s.hazards+1]=h
+    end
+    s.chargeThreat,s.urgent=true,true
+end
+
+-- A burrower can regain contact on the next update without a visible
+-- emergence frame. Follow its moving dirt, keeping the actual body disabled.
+local function surface(s,f)
+    if f.collides or f.d>155 or s.build.melee or s.p.inv>0 then return end
+    local h={x=f.x,y=f.y,vx=f.vx,vy=f.vy,r=f.r+12,weight=0.85,hazard="landing",sourceId=f.id}
+    s.hazards[#s.hazards+1]=h
+    if f.d<105 then s.urgent,s.chargeThreat=true,true end
+end
+
+-- The fly has zero contact damage. Its first shot can already be
+-- point-blank. The whistled Dips emerge 33..61 units out at speed 15.
+-- Before release, buy space instead of guessing a fixed firing direction.
+local function muzzle(s,f)
+    if s.build.melee or s.p.inv>0 or not f.collides then return end
+    local whistle=f.whistleIn~=nil
+    local radius=whistle and 115 or 66
+    if f.d>radius+65 then return end
+    if whistle then s.whistle=true else s.spit=true end
+    local list=s.preparing or {}
+    -- Below eight units per tick, retreating along the shot can use
+    -- up the entire lane. Start building transverse speed before release.
+    if not whistle and f.d>0 and s.build.moveSpeed<8 then
+        local dx,dy=(s.p.x-f.x)/f.d,(s.p.y-f.y)/f.d
+        local pace=f.type==E.ENTITY_POOTER and 7 or 10
+        list[#list+1]={x=f.x,y=f.y,nx=dx,ny=dy,r=48,at=f.spitIn+max(0,f.d-15)/pace,lead=2}
+    end
+    list[#list+1]={x=f.x,y=f.y,nx=0,ny=0,r=radius,spread=true,whistle=whistle,
+        at=f.whistleIn or f.spitIn,lead=whistle and 5 or 2}
+    s.preparing,s.urgent,s.chargeThreat=list,true,true
 end
 
 function Forecast.prepare(s,mem,arena)
@@ -377,7 +743,9 @@ function Forecast.prepare(s,mem,arena)
     mem.anchors,mem.anchorAt,mem.rings,mem.ringAt,mem.slides,mem.slideAt=nil,nil,nil,nil,nil,nil
     if not s.attackWindows then return end
     for _,h in ipairs(s.hazards) do
-        if h.anchorX and h.hazard=="body" and not h.orbit then
+        if h.hazard=="shot" and (h.wiggleAge or h.spiralAge) then
+            volleyPath(h)
+        elseif h.anchorX and h.hazard=="body" and not h.orbit then
             mem.anchors,mem.anchorAt=mem.anchors or {},s.time
             mem.anchors[h.id]=orbit(s,h,prev and prev[h.id])
         elseif h.ringX and h.hazard=="body" then
@@ -391,8 +759,24 @@ function Forecast.prepare(s,mem,arena)
     end
     for _,f in ipairs(s.foes) do
         if f.type==E.ENTITY_LEECH and f.variant==1 then explosiveLeech(s,f,arena)
-        elseif (f.type==E.ENTITY_DINGLE or f.type==E.ENTITY_SQUIRT) and f.variant<=1 then fastDash(s,f) end
-        if f.releaseIn then
+        elseif (f.type==E.ENTITY_DINGLE or f.type==E.ENTITY_SQUIRT) and f.variant<=1 then fastDash(s,f,arena) end
+        if f.type==E.ENTITY_HOPPER and f.variant<=1 and f.d<160 then s.hopping=true end
+        if f.pushIn and f.d<205 and f.collides and not s.build.melee and s.p.inv==0 then
+            if not s.push or f.pushIn<s.push.pushIn then s.push=f end
+        end
+        if f.airFrame or f.ragFrame or f.dartX or f.slap then
+            approach(s,f)
+        elseif f.buried then
+            surface(s,f)
+        elseif f.whistleIn or f.spitIn then
+            muzzle(s,f)
+        elseif f.riderIn then
+            riderLane(s,f,arena)
+        elseif f.dipsIn then
+            dipBurst(s,f)
+        elseif f.rushX then
+            rushLane(s,f,arena)
+        elseif f.releaseIn then
             prepareAttack(s,f,arena)
         elseif f.jumpFrame then
             -- The second variant obeys the same acceleration as 100.0 but

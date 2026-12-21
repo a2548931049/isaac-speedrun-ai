@@ -180,6 +180,9 @@ do
     e.Velocity=Vector(0,0)
     e.Variant=1
     w,s=tick("BeforeSlide",20,0,0)
+    check("Dangle telegraphs the same slide with a faster follow-up",s.preparing and s.preparing[1].reserve>reserve)
+    e.Variant=2
+    w,s=tick("BeforeSlide",20,0,0)
     check("Unknown variant has no assumed cue",not s.preparing)
     e.Variant,c.attackWindows=0,false
     w,s=tick("BeforeSlide",20,0,0)

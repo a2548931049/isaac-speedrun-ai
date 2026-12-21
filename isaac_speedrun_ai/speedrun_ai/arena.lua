@@ -88,6 +88,94 @@ function Arena:turnSpace()
     return depth
 end
 
+-- Follow single-file dead ends back to their first junction. A through
+-- passage, a loop and a room with no junction must all stay usable.
+function Arena:blindLanes()
+    if self.deadEnds then return self.deadEnds end
+    local exits,depth={},{}
+    for i,c in pairs(self.cells) do
+        if not (c.blocked or c.trap or c.spikes) then exits[i]={} end
+    end
+    for i,list in pairs(exits) do
+        for _,step in ipairs(self.dirs) do
+            if exits[i+step] then list[#list+1]=i+step end
+        end
+    end
+    for i,list in pairs(exits) do
+        if #list==1 then
+            local trail,prev,at={i},i,list[1]
+            while #exits[at]==2 do
+                trail[#trail+1]=at
+                local path=exits[at]
+                prev,at=at,path[1]==prev and path[2] or path[1]
+            end
+            if #exits[at]>=3 and #trail>=2 then
+                for k,j in ipairs(trail) do depth[j]=#trail-k+1 end
+            end
+        end
+    end
+    self.deadEnds=depth
+    return depth
+end
+
+-- A two-wide approach can still end in a single-file pocket. Measure
+-- steps back to a crossing with an exit on each side, discounting blind
+-- lanes. A winding room without a crossing gets no preference.
+function Arena:crossings()
+    if self.crossSteps then return self.crossSteps end
+    local depth,queue={},{}
+    self.crossSteps=depth
+    local blind=self:blindLanes()
+    if not next(blind) then return depth end
+    local function open(i)
+        local c=self.cells[i]
+        return c and not (c.blocked or c.trap or c.spikes)
+    end
+    for i=0,self.size-1 do
+        if open(i) then
+            local complete=true
+            for _,step in ipairs(self.dirs) do
+                if not open(i+step) or blind[i+step] then complete=false break end
+            end
+            if complete then depth[i],queue[#queue+1]=0,i end
+        end
+    end
+    local head=1
+    while head<=#queue do
+        local i=queue[head]
+        head=head+1
+        for _,step in ipairs(self.dirs) do
+            local j=i+step
+            if not depth[j] and open(j) then
+                depth[j],queue[#queue+1]=depth[i]+1,j
+            end
+        end
+    end
+    return depth
+end
+
+-- A lone pursuer can close the whole width of a blind lane. Once it
+-- follows us in, keep backing up and firing instead of trying to pass.
+-- Only commit on the same straight stretch, never across a bend.
+function Arena:laneRetreat(p,e)
+    if 2*(p.r+e.r)<=40 then return end
+    local lanes=self:blindLanes()
+    local i,j=self:index(p.x,p.y),self:index(e.x,e.y)
+    if not lanes[i] or not lanes[j] or lanes[j]>lanes[i] then return end
+    local c,ahead=self.cells[i]
+    for _,step in ipairs(self.dirs) do
+        if lanes[i+step]==lanes[i]+1 then ahead=step end
+    end
+    for _,step in ipairs(self.dirs) do
+        local prev=self.cells[i+step]
+        if (not ahead or ahead==-step) and prev and not (prev.blocked or prev.spikes or prev.trap)
+            and (lanes[prev.i] or 0)==lanes[i]-1 and j==i+step*(lanes[i]-lanes[j]) then
+            local dx,dy=(c.x-prev.x)/40,(c.y-prev.y)/40
+            if (p.x-e.x)*dx+(p.y-e.y)*dy>0 then return dx,dy end
+        end
+    end
+end
+
 -- Score L-corners and 3-sided U-pockets (including ground creep/fire
 -- barriers) once per frame so kiting never backs into a dead corner.
 function Arena:pocketMap(avoid)
@@ -317,7 +405,8 @@ function Arena:flood(x, y, cost, risk, removable, reverse)
                     value=value+cost.against
                 end
                 if c and (not c.blocked or (removable and removable[j]))
-                    and (risk==true or not c.spikes or (risk=="timed" and c.timed))
+                    and (risk==true or not c.spikes or (risk=="timed" and c.timed)
+                        or (risk=="fixed" and c.kind==G.GRID_SPIKES))
                     and abs(c.x-at.x) <= 41
                     and value < (dist[j] or math.huge) then
                     prev[j], dist[j] = i, value

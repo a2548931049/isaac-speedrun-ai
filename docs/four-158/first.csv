@@ -1,0 +1,15 @@
+run,callback_tick,source,flags,frames,frame_differences,carry_differences,first_visible_lead,last_visible_lead,hazard_frames,last_hazard_lead,min_prior_gap,hit_gap,source_speed,last_mode,last_action,last_animation,last_frame
+a58_5034_1,1221,9.2,0,60,0,0,5,1,5,1,3.143,-0.124,10.5,combat,dodge,,
+s58_02,3633,24.0,0,60,0,0,60,1,60,1,4.072,-1.232,4.218,combat,dodge,WalkVert,15
+s58_03,4696,0.0,4100,60,0,0,,,0,,,,,combat,flank,,
+s58_04,5942,94.0,0,60,0,0,60,1,60,1,1.48,-0.214,8.376,combat,dodge,Walk,0
+s58_05,7732,411.1,0,60,0,0,60,1,26,1,6.127,28.691,3.0,combat,fight,HandSlap,26
+s58_06,501,222.0,0,60,1,1,60,1,60,1,3.937,-0.072,6.0,combat,dodge,Fly,1
+s58_07,3941,281.0,0,60,0,0,60,1,57,1,2.585,-2.199,4.328,combat,dodge,Fly,3
+s58_08,346,10.0,0,60,0,0,60,1,60,1,7.895,-0.894,4.06,combat,dodge,WalkHori,7
+s58_09,4197,246.1,0,60,0,0,60,1,60,1,3.94,-0.954,14.649,combat,dodge,Hop,12
+s58_10,1230,222.0,0,60,0,0,60,1,60,1,3.009,-2.959,7.697,combat,dodge,Fly,1
+s58_11,6919,250.0,0,60,0,0,60,1,15,1,1.62,-3.884,7.854,combat,dodge,Jump,18
+s58_12,9410,62.2,8,60,0,0,60,1,60,1,85.628,,0.0,combat,dodge,Attack3ShootRight,1
+s58_13,2618,0.8,128,25,0,0,,,0,,,,,follow,,,
+s58_15,2662,208.0,0,60,0,0,60,1,40,1,4.047,-1.173,1.338,combat,dodge,WalkHori,1

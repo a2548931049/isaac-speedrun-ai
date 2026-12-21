@@ -563,7 +563,8 @@ local function bentLane(s,a,room,tree,m,target,plateLanes)
         end
         for j=first,last,-1 do
             local tile=room:GetGridEntity(reverse[j].i)
-            if not tile or tile.State~=1 or tile:ToSpikes().Timeout<duration then
+            local spikes=tile and tile.State==1 and tile:ToSpikes()
+            if not spikes or (spikes.Timeout or 0)<duration then
                 if not m.waiting or m.waiting.i~=before.i then m.waiting={i=before.i,at=s.time} end
                 local clock=m.spikeClock
                 if s.time-m.waiting.at>(clock.safe or 60)+(clock.raised or 60)+12 then return nil end
@@ -875,10 +876,22 @@ function O.plan(s,a,room,player,cfg,m,route,cost)
             end
         end
     end
-    -- Some rooms deliberately force a spike crossing. Only permit that
-    -- after all normal paths and means of opening a path have failed.
+    -- Never turn a missing countdown into permission to run over timed
+    -- spikes. Retry on dry ground for one cycle before asking for a detour.
+    if door and a.hasTimed and a.cells[tree.start] and not a.cells[tree.start].timed then
+        local timed=a:flood(p.x,p.y,cost,"timed")
+        local target=a:index(door.x,door.y)
+        if timed.dist[target] then
+            local clock=m.spikeClock or {}
+            if not m.waiting or m.waiting.i~=tree.start then m.waiting={i=tree.start,at=s.time} end
+            if s.time-m.waiting.at<=(clock.safe or 60)+(clock.raised or 60)+12 then
+                return {type="waitSpikes",key=door.key,action="waitSpikes"}
+            end
+        end
+    end
+    -- Preserve the last resort for rooms with unavoidable fixed spikes.
     if door and (not s.build.fragile or p.inv > 10 or s.mantle) then
-        local riskPath = path(a,a:flood(p.x,p.y,cost,true),p,door)
+        local riskPath = path(a,a:flood(p.x,p.y,cost,a.hasTimed and "fixed" or true),p,door)
         if riskPath then return riskPath end
     end
     if door and not s.urgent then route:fail(door.key,s.time) end

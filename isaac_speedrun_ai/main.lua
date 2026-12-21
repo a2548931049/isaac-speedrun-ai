@@ -151,4 +151,4 @@ mod:AddCallback(ModCallbacks.MC_PRE_GAME_EXIT,function()
     if cfg.logDecisions and state.running then Isaac.DebugString("[Speedrun AI] Exit") end
     stop()
 end)
-Isaac.DebugString("[Speedrun AI] 1.1.49 loaded")
+Isaac.DebugString("[Speedrun AI] 1.1.59 loaded")

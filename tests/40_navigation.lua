@@ -49,6 +49,17 @@ for seed=1,16 do
     check("Reach both island plates "..seed,row.plates==2 and row.clear and row.damage==0)
 end
 
+-- 1.471 connects two double bridges through a single timed junction.
+-- Include both directions and withhold the initial countdown in one run.
+local bridge=dofile(TEST_ROOT.."/bench/bridge.lua")
+for seed=1,12 do
+    local row=bridge(seed)
+    check("Reach the selected bridge exit without contact "..seed,row.clear and row.damage==0)
+end
+local delayed=bridge(1,false,36)
+check("Never force the bridge while the countdown is missing",
+    delayed.wait>=30 and delayed.clear and delayed.damage==0)
+
 -- DV17 YXX7. A Broken Gaping Maw has no grid collision of its own,
 -- but Isaac cannot stand at its centre between two spike tiles.
 do

@@ -1,5 +1,194 @@
 # 离线测试与逐场复盘
 
+## 1.1.59 普通房围堵与限时对照
+
+[固定对照方案](../docs/four-159/protocol.md) · [离线报告](../docs/four-159/offline.md) · [逐组结果](../docs/four-159/bench.csv) · [新增退步](../docs/four-159/bench-regressions.csv)。从项目根目录运行，以下命令不会开局、修改安装或读写存档。每组按相同编号配对，比较器默认会在出现新增受伤或失败时返回非零。总体成绩改善也要逐项核对新增反例。
+
+```powershell
+$py = '.\.offline\venv\Scripts\python.exe'
+$base = 'dist/IsaacSpeedrunAI-1.1.58.zip'
+$new = 'dist/IsaacSpeedrunAI-1.1.59.zip'
+$out = '.offline/results/screen159'
+$short = 'fly-ring','fly-block','swarm-wall','gaper-wall','fatty-wall','spider-run'
+$long = $short | ForEach-Object { $_ + '-fight' }
+& $py -B tools/offline.py all
+& $py -B tests/compare.py .offline/api $base $new --audit --suite lab --gate performance --csv "$out/lab"
+& $py -B tests/attack_lab.py .offline/api $base $new --out "$out/attacks" --gate regressions
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes @short --start 6001 --count 160 --csv "$out/short"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes @long --start 7001 --count 64 --csv "$out/long"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes spike-loop --start 1 --count 240 --csv "$out/spike-loop"
+```
+
+- [普通房模拟](bench/pressure.lua)的短段最多 72 帧，`clear` 表示短段已执行，按 `damage` 看接触。长测最多 480 帧，`clear` 要求完成击杀，首次接触及超时均失败。轨迹随玩家位置、敌人受击及死亡变化。为简化物理，泪弹按直线和横向速度模拟，敌人使用独立的转向和速度模型。击杀数和场次不要混加。
+- [巡逻与固定地刺](bench/spike_loop.lua)的一个周期包含 30 个起始相位、两侧入口和 4 档移速。巡逻块中心参考实测速度 7.5，固定地刺按中心距 18 计风险。只看是否抵达门口会漏掉途中受伤。开发组 #1–24，后续组 #25–240。
+- 已用普通房编号为短段 #1–72、#3001–3192、#6001–6160，长测 #1–36、#4129–4200、#7001–7064。后续复用仅作回归。两种时长同号共享初始布置。
+
+### 复核已有 7 倍档实机日志
+
+本批由用户提前叫停。原始目录中旧版第 21 局的状态为 `requested`，单独保留。以下命令检查中断记录后，只读取两版完整的前 20 局，不移动原文件。不要把整局通关审计套在首伤或进四层就停的样本上。
+
+```powershell
+& $py -B -c "from pathlib import Path; import json; from tools.four_screen import folders,compare; d=Path('.offline/eval159/runs'); a=folders(d,'r58',21); b=folders(d,'r59',20); assert json.loads((a[-1]/'status.json').read_text(encoding='utf-8-sig'))['reason']=='requested'; print(compare([a[:20],b],20)[1])"
+```
+
+[核验器](../tools/four_screen.py)要求每组恰有指定数量的不同新种子，核对开始时刻、接管、记录连续性、时钟与终止事件。原 `clean_four` 结果保留，另列有明确用卡和生命上限记录的临时心消失。单房超过 9,000 活跃帧按独立上限记失败，即使对方反复回血、一般的停滞检查仍能观察到输出。若有记录不完整先按实机台账核实，不能自动补跑。
+
+## 1.1.55–1.1.58 击退、窄道、饥荒与隔断
+
+[离线报告](../docs/four-155/README.md) · [逐帧对照](../docs/four-155/index.html) · [结果表](../docs/four-155/results.csv)。下面从仓库根目录运行。所有测试使用本机 Lua 5.3 环境和枚举缓存。不会启动游戏。复查中间版时把候选改成相应的 ZIP。比较器默认会在任何新增接触或新增失败时返回非零。
+
+```powershell
+$py = '.\.offline\venv\Scripts\python.exe'
+$base = 'dist/IsaacSpeedrunAI-1.1.54.zip'
+$v56 = 'dist/IsaacSpeedrunAI-1.1.56.zip'
+$v57 = 'dist/IsaacSpeedrunAI-1.1.57.zip'
+$new = 'dist/IsaacSpeedrunAI-1.1.58.zip'
+$out = '.offline/results/escape158'
+& $py -B tools/offline.py all
+& $py -B tests/compare.py .offline/api $base $new --audit --suite lab --gate performance --csv "$out/lab"
+& $py -B tests/attack_lab.py .offline/api $base $new --out "$out/attacks"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes hoppers hop-mix puff --count 2304 --csv "$out/retest"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes hoppers hop-mix puff --start 2305 --count 576 --csv "$out/extend"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes hoppers hop-mix puff --start 2881 --count 864 --csv "$out/hold"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes hoppers hop-mix puff --start 3745 --count 768 --csv "$out/unseen"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes hoppers hop-mix puff --start 4513 --count 768 --csv "$out/fresh-jump"
+& $py -B tests/compare.py .offline/api $v56 $new --scenes hop-mix --start 2894 --count 1 --trace --csv "$out/jump2894"
+& $py -B tests/compare.py .offline/api $v57 $new --scenes hop-mix --start 3951 --count 1 --trace --csv "$out/jump3951"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes lane-fight --count 1056 --csv "$out/lane"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes dead-end --count 1104 --csv "$out/entry"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes famine-jolt --count 1008 --csv "$out/jolt"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes lane-fight famine-jolt --start 1057 --count 528 --csv "$out/fresh"
+& $py -B tests/compare.py .offline/api $base $new --audit --scenes globin column --start 505 --count 288 --csv "$out/previous"
+& $py -B tests/replay/burst_compare.py $base $new --partition --start 2353 --count 1152 --out "$out/blast-hold"
+```
+
+- [lane-fight](bench/lane_fight.lua) 从窄道内开始。普通泪弹有运动惯性。单只追兵会转向，生命为 6 或 9，受击后可带模拟击退。到致命命中、身体接触或 60 步时结束，同步接触优先算失败。原 `dead-end` 仍测入口，不模拟击杀。
+- [famine-jolt](bench/boss_pass.lua) 在横冲开始时加入纵向冲量，随后按阻尼和反向加速度逐步回正。两组新场景都按四个方向或镜像复查。追兵与饥荒的物理假设不等同于游戏判定。
+- `hoppers`、`hop-mix`、`puff` 沿用原有模拟器。第 1 至 4512 号都已用于开发。#4513–5280 在 1.1.58 打包后首次检验。不同场景可共享几何起点。重跑不增加样本量。`puff` 的第 21 步末施加推力，角色和跳怪在第 22 步读到新速度。
+- [隔断追击](replay/burst_compare.py) 的另外三个分组用 `--start 1 --count 1200`、`--start 1201 --count 384` 和 `--start 1585 --count 768`。开阔地对照去掉 `--partition`，用 `--start 1501 --count 384`。每组单独指定输出目录。查看 `summary.csv` 中各阈值的新增、消除、停留和火堆数据。距离阈值均不用于判定受伤。
+
+下组需要已归档的 1.1.52 记录。标准回放的 `--base` 必须是录制时的包，分别生成两组结果后按事件和窗口对齐两份 `new_*` 字段。压力工具单独校验录制版，允许对照两份未录制的候选。
+
+```powershell
+$v52 = 'dist/IsaacSpeedrunAI-1.1.52.zip'
+$s52 = @(Import-Csv docs/four-153/runs.csv | Where-Object { $_.outcome -eq 'first_hit' } | ForEach-Object { ".offline/eval152/runs/$($_.run)/game.log.gz" })
+$a52 = @(Get-ChildItem .offline/eval152/clips/a52_*.ir2.gz | ForEach-Object { $_.FullName })
+foreach ($candidate in $base,$new) {
+    $name = [IO.Path]::GetFileNameWithoutExtension($candidate)
+    foreach ($n in 9,12,24,36,48,60) {
+        & $py -B tools/replay_eval.py @s52 @a52 --base $v52 --candidate $candidate --horizon $n --out "$out/$name-$n"
+    }
+}
+& $py -B tests/replay/pressure.py $new --base $base --out "$out/pressure.csv"
+& $py -B tests/replay/rider_tracks.py $base $new --out "$out/rider-tracks.csv"
+```
+
+[pressure](replay/pressure.py) 里 `below_93` 只统计发出输入后的采样点，`longest_93` 为最长连续停留。起点仍参与 `min_center`。与隔断模拟的逐段最小值分开看。饥荒实录的 0、22、24、26 帧假设共用六条首领路径。0 表示仅依据当前横速识别冲刺。
+
+## 1.1.53 和 1.1.54 的首伤、出手与退路
+
+[实机记录](../docs/four-153/live.md) · [专项结果和反例](../docs/four-153/README.md) · [三个批次的逐帧走位](../docs/four-153/index.html)。以下命令均为离线测试，使用项目根目录和本机枚举缓存。第一组不需要个人日志。旧版安全、新版接触的行会导致默认门槛返回非零。检查每个目录内的 `diff.csv` 和 `report.json`，不要丢弃失败行。
+
+```powershell
+$py = '.\.offline\venv\Scripts\python.exe'
+$v52 = 'dist/IsaacSpeedrunAI-1.1.52.zip'
+$v53 = 'dist/IsaacSpeedrunAI-1.1.53.zip'
+$v54 = 'dist/IsaacSpeedrunAI-1.1.54.zip'
+$out = '.offline/results/check154'
+& $py -B tools/offline.py all
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --suite lab --gate performance --csv "$out/lab"
+& $py -B tests/attack_lab.py .offline/api $v52 $v54 --out "$out/attacks"
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --scenes bridge --count 5760 --csv "$out/bridge"
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --scenes twins-60 --start 6905 --count 256 --csv "$out/twins"
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --scenes turdling queen globin skinny tether column maw-wave maw-spiral --start 505 --count 288 --csv "$out/previous"
+$room = 'dirt','hoppers','gurgling','whistle','pooter','little-haunt','dead-end','pooter-wall','little-haunt-wall','whistle-wall','hop-mix'
+foreach ($v in $v53,$v54) {
+    $dir = Join-Path $out ([IO.Path]::GetFileNameWithoutExtension($v))
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes puff --start 721 --count 576 --csv "$dir/new-puff"
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes dangle-wall --start 721 --count 576 --csv "$dir/new-wall"
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes famine dangle --start 2233 --count 576 --csv "$dir/new-early"
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes rider --start 1345 --count 384 --csv "$dir/new-rider"
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes maw-fast maw-reverse maw-pair --start 817 --count 288 --csv "$dir/new-orbit"
+    & $py -B tests/compare.py .offline/api $v52 $v --audit --scenes @room --start 817 --count 288 --csv "$dir/new-pressure"
+}
+& $py -B tests/compare.py .offline/api $v53 $v54 --audit --scenes hoppers hop-mix --count 1824 --csv "$out/direct-jump"
+& $py -B tests/compare.py .offline/api $v53 $v54 --audit --scenes puff --count 1680 --csv "$out/direct-puff"
+foreach ($ref in $v52,$v53) {
+    $name = [IO.Path]::GetFileNameWithoutExtension($ref)
+    & $py -B tests/compare.py .offline/api $ref $v54 --audit --scenes hoppers hop-mix puff --start 1825 --count 480 --csv "$out/check-$name"
+}
+& $py -B tests/replay/burst_compare.py $v52 $v54 --partition --start 1201 --count 384 --out "$out/burst"
+& $py -B tests/compare.py .offline/api $v52 $v54 --scenes puff --start 1851 --count 1 --trace --csv "$out/puff1851"
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --scenes puff --count 720 --csv "$out/puff-dev"
+& $py -B tests/compare.py .offline/api $v52 $v54 --audit --scenes hoppers hop-mix puff --count 2304 --csv "$out/coverage"
+& $py -B tests/replay/turns.py "$out/alternatives.csv" "$out/coverage/diff.csv" --ai $v54
+```
+
+- [approach](bench/approach.lua) 检查钻地、跳怪、两只 Gurgling 对冲、近射、吹哨和单格死路。`hop-mix` 交叉组合数量与移速，旧 `hoppers` 保留原起点编号。两组的同号测试可能复用几何和运动。三组 `-wall` 增加横穿弹或狭窄地形。[puff](bench/puff.lua) 在 Fatty 第 22 帧同时对跳怪和玩家施加外力，作用半径和推力只是假设。
+- [rider](bench/rider.lua) 包含蓄力、横冲、跨屏、减速和出手。跨屏瞬间只检查离开一侧的移动段。[boss_pass](bench/boss_pass.lua) 的 `dangle-wall` 改变贴墙距离和连冲方向，部分起点含滑液。未模拟全部打滑效果。[maw](bench/maw.lua) 的新组分别为高速双向螺旋、大型逆转螺旋和一快一慢的两圈。以上 `clear` 仅表示完成观察期。除 `rider` 等明确模拟泪弹的场景外，`shots` 表示冷却就绪时的射击指令。
+- [burst_compare](replay/burst_compare.py) 的 `--partition` 在追击方向加入石块、火和爆桶。静态火堆按采样位置量间距。40、60、75、93 分别是最近中心距的比较门槛，不作为实机伤害。省略该参数保持原有开阔场景。
+- [turns](replay/turns.py) 按 `--ai` 指定的候选复现新增接触，再试三帧替代方向。`lead=0` 表示从模拟接触这一帧的决策开始替换。方位 −1 为松开，0–15 是从向右开始每隔 22.5° 顺时针排列的满幅摇杆。默认保留 1.1.52 包，便于复核历史结果。`coverage` 为全编号复查，复用了前面多个批次，不能再次累加。
+
+以下命令还需要本机 `.offline/eval152` 原始归档及其逐场拆分的 IR2 片段。每个训练场片段只含该场首次伤害，随机局从首层 t1 开始。按每份记录实际运行过的包核验。不要把同一组首伤在不同窗口的结果累加。
+
+```powershell
+$s52 = @(Import-Csv docs/four-153/runs.csv | Where-Object { $_.outcome -eq 'first_hit' } | ForEach-Object { ".offline/eval152/runs/$($_.run)/game.log.gz" })
+$a52 = @(Get-ChildItem .offline/eval152/clips/a52_*.ir2.gz | ForEach-Object { $_.FullName })
+$a49 = @(Get-ChildItem .offline/eval152/clips/a49_*.ir2.gz | ForEach-Object { $_.FullName })
+& $py -B tools/combat_replay.py verify @s52 @a52 --ai $v52 --carry
+& $py -B tools/combat_replay.py verify @a49 --ai dist/IsaacSpeedrunAI-1.1.49.zip --carry
+foreach ($n in 9,12,24,36,48,60) {
+    & $py -B tools/replay_eval.py @s52 --base $v52 --candidate $v54 --horizon $n --view --out "$out/s52-$n"
+    & $py -B tools/replay_eval.py @a52 --base $v52 --candidate $v54 --horizon $n --view --out "$out/a52-$n"
+    & $py -B tools/replay_eval.py @a49 --base dist/IsaacSpeedrunAI-1.1.49.zip --candidate $v54 --horizon $n --view --out "$out/a49-$n"
+}
+& $py -B tests/replay/pressure.py $v54 --out "$out/pressure.csv"
+& $py -B tests/replay/rider_tracks.py dist/IsaacSpeedrunAI-1.1.49.zip $v52 $v54 --out "$out/rider-tracks.csv"
+```
+
+[pressure](replay/pressure.py) 额外检查玩家被推开的敏感性和 16.2 的观测中心距。[rider_tracks](replay/rider_tracks.py) 只重算玩家和泪弹，使用训练场的首领坐标序列。没有实录精灵帧的阶段分别测试只按当前速度识别横冲和三种推定蓄力时长。两项诊断均不改变标准回放计分。
+
+## 1.1.50–1.1.52 直角刺桥、首领冲刺、弹幕与追兵
+
+[结果、局限和新增接触](../docs/four-150/README.md) · [末 24 帧走位](../docs/four-150/index.html)。在项目根目录运行。下列命令只使用离线环境和本机历史日志，保留原有 4,006 对综合组的编号与计分。
+
+```powershell
+$py = '.\.offline\venv\Scripts\python.exe'
+$old = 'dist/IsaacSpeedrunAI-1.1.49.zip'
+$new = 'dist/IsaacSpeedrunAI-1.1.52.zip'
+$out = '.offline/results/check150'
+$passes = 'famine','dangle','turdling','queen','tether','globin','skinny'
+& $py -B tools/offline.py all
+& $py -B tests/compare.py .offline/api $old $new --audit --suite lab --gate performance --csv "$out/lab"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes bridge --count 5760 --csv "$out/bridge"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes islands bends --count 192 --gate performance --csv "$out/other-spikes"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes @passes --count 504 --csv "$out/pass"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes maw-wave maw-spiral --count 180 --csv "$out/maw"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes @passes maw-wave maw-spiral --start 505 --count 288 --csv "$out/hold"
+& $py -B tests/replay/turns.py "$out/alternatives.csv" "$out/hold/diff.csv" "$out/pass/diff.csv"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes column --count 528 --csv "$out/column"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes column --start 529 --count 288 --csv "$out/column-fresh"
+& $py -B tests/compare.py .offline/api $old $new --audit --scenes twins-60 --start 6905 --count 256 --csv "$out/twins"
+& $py -B tests/attack_lab.py .offline/api $old $new --out "$out/attacks"
+```
+
+- [bridge](bench/bridge.lua) 的 #1 复现左进下出和剩余 28 帧的升刺倒计时。12 条路线 × 4 种移速 × 120 个初相位。完成条件为到达指定出口内侧 10 坐标单位内。升刺时玩家中心在刺格中心两轴各 28 以内记接触。首批 480 例已包含在全组中。
+- [boss_pass](bench/boss_pass.lua) 中，饥荒横冲时有纵向起伏，Dangle 起步时按玩家位置定向，另两类按给定方向加速。双子和普通追兵响应玩家位置，含一次模拟减速。[maw](bench/maw.lua) 只生成一轮弹幕。每帧对玩家和敌人的相对运动段取最小间距。不模拟血量、击杀、掉落或整场清房。每组 `clear` 只表示跑完观察窗，成绩看 `damage` 和 `gap`。
+- 新专项出现任何旧版未接触而新版接触的例子，`--audit` 默认返回非零。查看 `diff.csv` 的 `newDamage`、`lost` 和复测命令。开发段和 #505–792 单列，同号跨场景也不要解释成独立随机新局。
+- [turns.py](replay/turns.py) 固定读取 1.1.52，对两份表里的新增接触，从接触帧向前逐帧尝试改动 3 帧方向，每次重跑完整短段。先试松开摇杆，再从向右开始，沿屏幕顺时针每隔 22.5° 试一次，`direction=-1` 为松开，0–15 对应 `(cos(iπ/8), sin(iπ/8))`，正 Y 向下。只记录首个能使整段间距为正的方向。它能说明某个起点有可行替代动作，不会改动游戏或控制器。
+- `column` 单列，#1–240 是来自同侧的普通 Globin 队列，#241 起有凸出的侧墙。#529–816 另留作新起点核对。
+
+下面的回放命令需要本机的 `eval149` 归档。使用 [IR2](../docs/decision-replay.md) 的实机来袭路径，只重算玩家走位。不同长度共用同一次首伤，不累计为独立样本。
+
+```powershell
+$logs = @(Import-Csv docs/four-149/runs.csv | Where-Object { $_.batch -eq 's49' -and $_.outcome -eq 'first_hit' } | ForEach-Object { ".offline/eval149/runs/$($_.run)/game.log.gz" })
+& $py -B tools/combat_replay.py verify @logs --ai $old
+& $py -B tools/combat_replay.py verify @logs --ai $old --carry
+foreach ($n in 12,24,36,48,60) {
+    & $py -B tools/replay_eval.py @logs --base $old --candidate $new --horizon $n --view --out "$out/ir2-$n"
+}
+```
+
 ## 1.1.47 双首领与墙角脱身
 
 [报告](../docs/four-146/README.md) · [交互对照](../docs/four-146/index.html)。先复现唯一新增接触。光束组包含 #1046 时预期回归门槛返回非零。

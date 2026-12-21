@@ -214,13 +214,18 @@ local function step(s,a,g,cost,field,start,u,d,offset,r,margin)
         local tx,ty=x+1.456*vx+0.544*nx,y+1.456*vy+0.544*ny
         -- Stay clear of the whole corner until both axes can cross. A
         -- one-tick loss of speed here can let a following block catch up.
-        if not a:free(tx,y,r,field.start,nil,true) then
+        if not a:free(tx,y,r,field.start,"fixed",true) then
             tx,nx=x,0
             loss=loss+1
         end
-        if not a:free(tx,ty,r,field.start,nil,true) then
+        if not a:free(tx,ty,r,field.start,"fixed",true) then
             ty,ny=y,0
             loss=loss+1
+        end
+        -- A fixed spike cannot brake the player. Keep both velocity
+        -- components, and score crossing the footprint as a real hit.
+        if #a.spikes>0 and not a:free(tx,ty,r,field.start,nil,true) then
+            loss=loss+18000*(1-t/60)
         end
         i=a:index(tx,ty)
         if i~=start and i~=field.start and (cost[i] or 0)>=10 then return nil end
@@ -267,7 +272,7 @@ function Patrol.steer(s,a,m,g,cost,cfg)
     local field=a:flood(g.x,g.y,cost,nil,nil,true)
     if not field.dist[start] then return nil end
     local r,margin=min(15,max(8,p.r)),10*cfg.caution
-    while r>2 and not a:free(p.x,p.y,r,field.start) do r=max(2,r-1) end
+    while r>2 and not a:free(p.x,p.y,r,field.start,"fixed") do r=max(2,r-1) end
     local front={{x=p.x,y=p.y,vx=p.vx,vy=p.vy,loss=0}}
     for k=0,horizon-4,4 do
         local options,seen={},{}

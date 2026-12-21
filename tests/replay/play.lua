@@ -13,12 +13,30 @@ local function observe(row)
     for _,a in ipairs(row.actors) do byId[a.id]=a end
     local function sample(f)
         local a=byId[f.id]
-        if a and not a.dead and a.type==f.type and a.variant==f.variant and Forecast.needs(a.type) then
+        if a and not a.dead and not a.mortal and a.type==f.type and a.variant==f.variant and Forecast.needs(a.type,a.variant) then
+            -- Old IR2 only recorded IsDead. Preserve a missing centre on a
+            -- non-targetable ring fly rather than inventing an orbital path.
+            if a.mortal==nil and f.type==EntityType.ENTITY_RING_OF_FLIES
+                and f.targetable==false and not f.ringX then return end
             Forecast.observe(f,a.anim,a.frame,a.tx,a.ty,a.parent~=nil,a.v1x,a.v1y)
         end
     end
     for _,f in ipairs(s.foes) do sample(f) end
-    for _,h in ipairs(s.hazards) do if h.hazard=="body" then sample(h) end end
+    for _,h in ipairs(s.hazards) do
+        if h.hazard=="body" then sample(h)
+        elseif h.hazard=="landing" and h.pathX and Forecast.hop then
+            local a=byId[h.sourceId]
+            if a and a.type==EntityType.ENTITY_HOPPER and a.variant<=1 and a.anim=="Hop"
+                and a.frame and a.tx and a.ty and a.tx>0 and a.ty>0 then
+                Forecast.hop(h,a,a.tx,a.ty,a.frame)
+            end
+        elseif h.hazard=="shot" and Forecast.projectile then
+            local a=byId[h.id]
+            if a and a.type==h.type and a.variant==h.variant then
+                Forecast.projectile(h,a.source,tonumber(a.flags),a.age)
+            end
+        end
+    end
 end
 
 -- Navigation, resource choices, animation timing and enemy motion are
@@ -59,7 +77,7 @@ local function advance(row,state,c)
     state.mem.mx,state.mem.my=c.mx,c.my
     if not state.simulate then return end
     local body={Position=Vector(p.x,p.y),Velocity=Vector(p.vx,p.vy),Size=p.r,MoveSpeed=s.build.moveSpeed/8.7}
-    local r={w=a.width,h=a.size/a.width,blocks={}}
+    local r={w=a.width,h=a.size/a.width,blocks={},measured=state.measured}
     for i=0,a.size-1 do
         local tile=a.cells[i]
         if tile.blocked then r.blocks[#r.blocks+1]=Vector(tile.x,tile.y) end

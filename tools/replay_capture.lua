@@ -79,6 +79,9 @@ local function actors()
                 if npc then
                     local sp=e:GetSprite()
                     a.anim,a.frame,a.state,a.stateFrame=sp:GetAnimation(),sp:GetFrame(),npc.State,npc.StateFrame
+                    -- An enemy can still exist for a tick after a lethal tear.
+                    -- Sense already suppresses new attack forecasts on that tick.
+                    a.mortal=e:HasMortalDamage()
                     a.v1x,a.v1y=npc.V1.X,npc.V1.Y
                     a.tx,a.ty,a.hp=npc.TargetPosition.X,npc.TargetPosition.Y,e.HitPoints
                 end

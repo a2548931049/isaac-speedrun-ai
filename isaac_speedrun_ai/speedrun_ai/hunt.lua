@@ -231,4 +231,95 @@ function Hunt.mixed(s,a,m,cost,accelerate)
     return {mx=headings[at][1],my=headings[at][2],action="escape"}
 end
 
+-- A Mulliboom can turn after the normal 14-tick plan has backed into
+-- a partition. Look for a second leg only when cover closes the exit.
+-- Reassess every tick and keep the normal firing and contact checks.
+function Hunt.burstTurn(s,a,accelerate,dirs,mx,my)
+    local p,h=s.p,s.burstTurn
+    if #a.obstacles==0 then return mx,my end
+    local dx,dy=p.x-h.x,p.y-h.y
+    local length=max(1,sqrt(dx*dx+dy*dy))
+    local blocked=false
+    for distance=32,192,32 do
+        if not a:free(p.x+distance*dx/length,p.y+distance*dy/length,p.r) then
+            blocked=true
+            break
+        end
+    end
+    if not blocked then return mx,my end
+    local fixed={}
+    for _,b in ipairs(s.hazards) do
+        if b.sourceId~=h.id then
+            if b.hazard=="fire" or b.hazard=="barrel" then
+                fixed[#fixed+1]=b
+            elseif b.hazard~="body" or (b.d or 0)<180 then return mx,my end
+        end
+    end
+    -- At neutral drag the remaining travel is about eight times the
+    -- observed half-step velocity. If stopping puts us in a wall, turn
+    -- while the pursuer is still one stride outside the warning.
+    local pinned=length<99 and not a:free(p.x+8*p.vx,p.y+8*p.vy,p.r)
+    local start={x=p.x,y=p.y,vx=p.vx*2,vy=p.vy*2,cx=h.x,cy=h.y,ux=h.vx,uy=h.vy,
+        low=200,early=200,cost=0}
+    local function extend(from,first,last,ax,ay,save)
+        local x,y,vx,vy=from.x,from.y,from.vx,from.vy
+        local cx,cy,ux,uy=from.cx,from.cy,from.ux,from.uy
+        local low,early,cost,gap=from.low,from.early,from.cost
+        for t=first,last do
+            local u,v=accelerate(vx,vy,ax,ay,s.build.moveSpeed)
+            local nx,ny=x+0.728*vx+0.272*u,y+0.728*vy+0.272*v
+            local rx,ry=x-cx,y-cy
+            if a:free(nx,y,p.r) then x,vx=nx,u else vx=0 end
+            if a:free(x,ny,p.r) then y,vy=ny,v else vy=0 end
+            for i=1,#fixed do
+                local z=fixed[i]
+                if (x-z.x)^2+(y-z.y)^2<(z.r+p.r+3)^2 then return -math.huge,0,0 end
+            end
+            -- A following turn approaches 5.82 units/tick. Also test
+            -- unchanged momentum for the opening part of the escape.
+            local k=3.2/max(1,sqrt(rx*rx+ry*ry))
+            ux,uy=0.45*ux+rx*k,0.45*uy+ry*k
+            cx,cy=cx+ux,cy+uy
+            gap=sqrt((x-cx)^2+(y-cy)^2)
+            low=min(low,gap)
+            cost=cost+max(0,108-gap)
+            -- Prefer opening a gap now to a long arc just inside the
+            -- warning radius. Still reject a close pass on the second leg.
+            if t<=10 then cost=cost+5*max(0,98-gap)
+            else cost=cost+max(0,65-gap) end
+            if t<=16 then
+                local coast=sqrt((x-h.x-t*h.vx)^2+(y-h.y-t*h.vy)^2)
+                low=min(low,coast)
+                cost=cost+max(0,93-coast)
+            end
+            if t<=5 then early=low end
+        end
+        if save then
+            save.x,save.y,save.vx,save.vy=x,y,vx,vy
+            save.cx,save.cy,save.ux,save.uy=cx,cy,ux,uy
+            save.low,save.early,save.cost=low,early,cost
+        end
+        return 6*min(130,low)+min(155,gap)-0.6*cost-18*max(0,57-low),low,early
+    end
+    local best,lowest,initial=extend(start,1,30,mx,my)
+    if lowest>80 then return mx,my end
+    best=best+20
+    -- Once inside the warning, allow a sideways turn before the wall.
+    -- Preserve the original first-leg clearance if already very close.
+    local required=min(length<93 and 60 or pinned and 65 or 93,initial)
+    local prefix={}
+    for i=2,#dirs do
+        local d=dirs[i]
+        local value,_,early=extend(start,1,8,d[1],d[2],prefix)
+        if value>-math.huge and early>=required then
+            for offset=-4,4,2 do
+                local turn=dirs[(i-2+offset)%16+2]
+                local score=extend(prefix,9,30,turn[1],turn[2])-(offset==0 and 0 or 4)
+                if score>best then best,mx,my=score,d[1],d[2] end
+            end
+        end
+    end
+    return mx,my
+end
+
 return Hunt

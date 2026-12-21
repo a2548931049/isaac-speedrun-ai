@@ -1,0 +1,3 @@
+version,n,boss1,floor2,boss2,floor3,boss3,floor4,clean_four,reviewed,rate,lower95,upper95,first_hit,health_loss,single_room_cap,other_stop,ordinary_hit,boss_hit,other_hit,normal_visits,boss_visits,focus_visits,near_outer10_first_hit,close10_corrected,fight_ticks,near_outer10_ticks,near_outer10_pct,near_outer20_pct,near10_excl_cap_pct,median_stop,median_success,callbacks,losses,takeovers,payments,target_speed,frames,ms,actual_x,wall_seconds
+1.1.58,20,19,19,13,12,8,7,7,7,35.0,18.12,56.71,13,0,0,0,10,2,1,185,42,2,5,5,44433,4068,9.16,16.37,9.16,6030.5,6431,13,13,0,0,7,110334,1437688,2.558,1687.7
+1.1.59,20,19,17,14,14,13,11,11,11,55.0,34.21,74.18,8,0,1,0,3,4,1,191,49,4,1,1,58453,4716,8.07,14.8,9.18,7281.0,7862,8,8,0,0,7,138059,1734921,2.653,1952.9

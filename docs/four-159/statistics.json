@@ -1,0 +1,26 @@
+{
+  "versions": [
+    "1.1.58",
+    "1.1.59"
+  ],
+  "clean_four": {
+    "base": 7,
+    "base_n": 20,
+    "candidate": 11,
+    "candidate_n": 20,
+    "difference": 0.20000000000000007,
+    "lower": -0.10063394681552318,
+    "upper": 0.4555078508148954,
+    "fisher_two_sided": 0.3406437147598825
+  },
+  "reviewed": {
+    "base": 7,
+    "base_n": 20,
+    "candidate": 11,
+    "candidate_n": 20,
+    "difference": 0.20000000000000007,
+    "lower": -0.10063394681552318,
+    "upper": 0.4555078508148954,
+    "fisher_two_sided": 0.3406437147598825
+  }
+}

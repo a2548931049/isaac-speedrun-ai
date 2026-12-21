@@ -163,10 +163,8 @@ local function cohort(s,e,f)
     if (h.pathX[t]-s.p.x)^2+(h.pathY[t]-s.p.y)^2<(f.r+104)^2 then s.urgent=true end
 end
 
--- The red Hopper can hit before reaching TargetPosition. W0FR 8SPG:
--- the initial four frames barely move, then it crosses ~14 units/tick.
--- Keep a second sweep along the committed path even if a tear deflects
--- the reported velocity. Retain body collision at its actual location.
+-- Reserve the approach as well as the landing. Retain body collision
+-- at its actual location, including during a mid-jump deflection.
 local function hop(s,f,pos,frame)
     if not frame or frame<1 or frame>20 then return end
     local dx,dy=pos.X-f.x,pos.Y-f.y
@@ -174,13 +172,17 @@ local function hop(s,f,pos,frame)
     if dist<32 or dist>340 then return end
     local h={x=f.x,y=f.y,vx=0,vy=0,sourceId=f.id,newSpeed=15,
         pathX={},pathY={},safeFor=max(0,4-frame)}
-    local travel=0
-    for t=1,21 do
-        local age=frame+t
-        travel=min(dist,travel+(age<=4 and 1 or age==5 and 8 or age==6 and 12 or 14))
-        h.pathX[t],h.pathY[t]=f.x+dx*travel/dist,f.y+dy*travel/dist
+    if f.type==E.ENTITY_HOPPER then
+        Forecast.hop(h,f,pos.X,pos.Y,frame)
+    else
+        local travel=0
+        for t=1,21 do
+            local age=frame+t
+            travel=min(dist,travel+(age<=4 and 1 or age==5 and 8 or age==6 and 12 or 14))
+            h.pathX[t],h.pathY[t]=f.x+dx*travel/dist,f.y+dy*travel/dist
+        end
     end
-    danger(s,h,"landing",f.r+9,1.5)
+    danger(s,h,"landing",h.r or f.r+9,1.5)
     if (f.x-s.p.x)^2+(f.y-s.p.y)^2<220^2 then s.chargeThreat,s.urgent=true,true end
 end
 
@@ -403,10 +405,11 @@ local function enemy(s, e, room)
     if not e:IsActiveEnemy(false) then return end
     local f = sample(e)
     if s.recording then f.probeKey=tostring(GetPtrHash(e)).."/"..f.id end
-    if s.attackWindows and Forecast.needs(t) and (f.variant==0 or t==E.ENTITY_WIDOW) and e.GetSprite
+    if s.attackWindows and Forecast.needs(t,f.variant) and e.GetSprite
         and e.TargetPosition and not e:HasMortalDamage() then
         local sp,pos=e:GetSprite(),e.TargetPosition
-        local npc=t==E.ENTITY_WIDOW and f.variant==1 and e:ToNPC()
+        local npc=(t==E.ENTITY_WIDOW and f.variant==1 or t==E.ENTITY_GURGLING or t==E.ENTITY_CHUB)
+            and e.ToNPC and e:ToNPC()
         local v=npc and npc.V1
         Forecast.observe(f,sp:GetAnimation(),sp:GetFrame(),pos.X,pos.Y,e.Parent~=nil,v and v.X,v and v.Y)
     end
@@ -749,6 +752,9 @@ local function projectile(s, e)
     local smart = p:HasProjectileFlags(ProjectileFlags.SMART)
     h.accelerating=p:HasProjectileFlags(ProjectileFlags.ACCELERATE) or p:HasProjectileFlags(ProjectileFlags.DECELERATE)
     h.slowed=s.attackWindows and p:HasProjectileFlags(ProjectileFlags.SLOWED)
+    if s.attackWindows and e.SpawnerType==E.ENTITY_MEGA_MAW then
+        Forecast.projectile(h,e.SpawnerType,p.ProjectileFlags,e.FrameCount)
+    end
     if s.attackWindows and e.FrameCount and p:HasProjectileFlags(ProjectileFlags.SINE_VELOCITY) then
         h.sineAge=e.FrameCount
         h.newSpeed=2*sqrt(h.vx^2+h.vy^2)

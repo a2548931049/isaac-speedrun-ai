@@ -25,6 +25,23 @@ $python = '.\.offline\venv\Scripts\python.exe'
 
 ## 怎样看结果
 
+### 先区分指令和位置
+
+`verify` 检查能否重算控制器当时的指令。即使每帧指令完全相同，模拟器也可能在转向、贴墙或受外力时逐步偏离实机轨迹。以下命令使用已有 IR2 输入，不启动游戏。
+
+```powershell
+$python = '.\.offline\venv\Scripts\python.exe'
+$log = '.offline/eval159/runs/r58_03/game.log.gz'
+& $python -B tests/replay/motion_error.py $log
+& $python -B tools/replay_eval.py $log --base dist/IsaacSpeedrunAI-1.1.58.zip --candidate dist/IsaacSpeedrunAI-1.1.59.zip --horizon 24 --measured-motion --out .offline/results/motion-check
+```
+
+- [位置校验](../tests/replay/motion_error.py)从每个可用起点读取玩家位置、速度和已记录的移动输入，用同一串输入分别推进 1、6、12、24 帧。只比较仍有实录位置的终点，不使用受伤回调推断玩家位置。输出默认模型和校准模型的中位数、90 分位数、误差超过 10 单位的窗口数。有任一输入帧的身体边缘离房间外接矩形内壁不超过 10 单位，窗口就归到 `edge`。相邻窗口复用观察，不能叠加成独立局数。
+- `--measured-motion` 只改变离线重算的运动模型，两个控制器使用相同模型。它校准移速 0.8–1.3 的起步和反向刹车，并允许贴近外墙时保留平行方向的运动。未建模所有碰撞挤压或特殊道具。`rollout.json` 的 `measured_motion` 标明使用了哪个模型。普通回放和已有模拟基准默认仍按原模型计算。
+- 新记录包含 NPC 的 `HasMortalDamage`。对于还活着但即将死亡的敌人，回放和实机都不再补算新前摇。旧记录没有这个字段时，环绕飞蝇已不可攻击且没有圆心的帧保留原观测。
+
+### 核对原包与候选
+
 ```powershell
 $log = '.offline/sample/game.log.gz'
 & $python -B tools/combat_replay.py verify $log --json .offline/sample/verify.json

@@ -21,7 +21,13 @@ WINDOWS = {"eye": 144, "recovery": 72, "reinforcements": 36}
 MECHANICS = {"bloat": 54, "guts": 24, "alcove": 24, "charge": 36, "curtain": 232}
 LOADOUTS = {"choice": 96, "volley": 96, "coast": 64, "bundle": 144, "finish": 32, "charm": 48}
 ESCAPE = {"cohort": 48, "evac": 96, "chase": 72, "blocked": 96, "arc": 96, "fuse": 48}
-SCENES = (*COMBAT, *ROUTES, "hunter", "sky", "host-edge", "islands", "gallery", "pincer", "chest", "bends", "gush", "worm", "steering", "crowd", "windup", "detour", "angel", "chain", "push", "dash", "twins", "twins-long", "twins-60", "twins-entry", "twins-slide", "twins-pulse", *EXPLORE, *BOSSES, *WINDOWS, *MECHANICS, *LOADOUTS, *ESCAPE)
+PASSES = ("famine", "famine-jolt", "rider", "dangle", "turdling", "queen", "tether", "globin", "skinny", "column",
+          "dirt", "hoppers", "gurgling", "whistle", "pooter", "little-haunt", "dead-end",
+          "whistle-wall", "pooter-wall", "little-haunt-wall", "dangle-wall", "puff", "hop-mix", "lane-fight")
+MAW = ("maw-spiral", "maw-wave", "maw-fast", "maw-reverse", "maw-pair")
+PRESSURE = ("fly-ring", "fly-block", "swarm-wall", "gaper-wall", "fatty-wall", "spider-run")
+PURSUIT = tuple(s+"-fight" for s in PRESSURE) + ("spike-loop",)
+SCENES = (*PASSES, *PRESSURE, *PURSUIT, *COMBAT, *ROUTES, "hunter", "sky", "host-edge", "islands", "bridge", *MAW, "gallery", "pincer", "chest", "bends", "gush", "worm", "steering", "crowd", "windup", "detour", "angel", "chain", "push", "dash", "twins", "twins-long", "twins-60", "twins-entry", "twins-slide", "twins-pulse", *EXPLORE, *BOSSES, *WINDOWS, *MECHANICS, *LOADOUTS, *ESCAPE)
 LAB_SUITES = ("loadouts", "bosses", "mechanics", "windows", "explore", "full", "holdout", "escape")
 LAB_BASE = ROOT / "dist/IsaacSpeedrunAI-1.1.12.zip"
 SUITES = ("smoke", "routes", "cycle", *LAB_SUITES, "lab")

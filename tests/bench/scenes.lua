@@ -2,6 +2,7 @@
 -- checks here are independent of the release's arena and scoring functions.
 local Pilot=include("speedrun_ai.pilot")
 local crossing=dofile(TEST_ROOT.."/bench/patrol.lua")
+local spikeLoop=dofile(TEST_ROOT.."/bench/spike_loop.lua")
 local entrance=dofile(TEST_ROOT.."/bench/entrance.lua")
 local spikes=dofile(TEST_ROOT.."/bench/spikes.lua")
 local hunter=dofile(TEST_ROOT.."/bench/hunter.lua")
@@ -349,6 +350,14 @@ local twin=dofile(TEST_ROOT.."/bench/twin.lua")
 local escape=dofile(TEST_ROOT.."/bench/escape.lua")
 local blocked=dofile(TEST_ROOT.."/bench/blocked.lua")
 local islands=dofile(TEST_ROOT.."/bench/islands.lua")
+local bridge=dofile(TEST_ROOT.."/bench/bridge.lua")
+local maw=dofile(TEST_ROOT.."/bench/maw.lua")
+local bossPass=dofile(TEST_ROOT.."/bench/boss_pass.lua")
+local rider=dofile(TEST_ROOT.."/bench/rider.lua")
+local approach=dofile(TEST_ROOT.."/bench/approach.lua")
+local puff=dofile(TEST_ROOT.."/bench/puff.lua")
+local pressure=dofile(TEST_ROOT.."/bench/pressure.lua")
+local laneFight=dofile(TEST_ROOT.."/bench/lane_fight.lua")
 local bends=dofile(TEST_ROOT.."/bench/bends.lua")
 local gallery=dofile(TEST_ROOT.."/bench/gallery.lua")
 local gush=dofile(TEST_ROOT.."/bench/gush.lua")
@@ -363,9 +372,18 @@ local impact=dofile(TEST_ROOT.."/bench/impact.lua")
 local rooms={entrance="boss-entry",spikes="staggered",["spikes-back"]="staggered",
     patrol="L-patrol",hunter="plate",shell="pillars",["host-edge"]="1.19"}
 return function(scene,seed,trace,legacy)
+    if pressure[scene] then return pressure[scene](scene,seed,trace) end
+    if scene=="rider" then return rider(seed,trace) end
+    if scene=="puff" then return puff(seed,trace) end
+    if scene=="spike-loop" then return spikeLoop(seed,trace) end
+    if scene=="lane-fight" then return laneFight(seed,trace) end
+    local pass=bossPass(scene,seed,trace) or approach(scene,seed,trace)
+    if pass then return pass end
     if escape[scene] then return escape[scene](seed,trace) end
     if scene=="blocked" then return blocked(seed,trace) end
     if scene=="islands" then return islands(seed,trace) end
+    if scene=="bridge" then return bridge(seed,trace) end
+    if scene:sub(1,4)=="maw-" then return maw(seed,trace,scene) end
     if scene=="bends" then return bends(seed,trace) end
     if scene=="gallery" then return gallery(seed,trace) end
     if scene=="gush" then return gush(seed,trace) end

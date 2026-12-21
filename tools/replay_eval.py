@@ -119,9 +119,9 @@ class Outcome:
     shots: int
 
 
-def evaluate(player, rows, hit, traces=None):
+def evaluate(player, rows, hit, traces=None, *, measured=False):
     # The controller sees no hit metadata. Its path is committed before scoring.
-    state = player.lua.table(simulate=True)
+    state = player.lua.table(simulate=True, measured=measured)
     moves = [player.decide(row,state) for row in rows]
     if traces is not None:
         traces.extend(moves)
@@ -179,7 +179,7 @@ def view(scene,rows,hit,tracks):
                 paths=paths,threats=threats)
 
 
-def paired(seed, event, old, new, horizon, scenes=None):
+def paired(seed, event, old, new, horizon, scenes=None, *, measured=False):
     hit=event["hit"]
     r=dict(seed=seed, event=event.get("original",event["event"]), tick=hit["time"], source=f'{hit["type"]}.{hit["variant"]}',
            kind=kind(hit),horizon=horizon)
@@ -191,7 +191,7 @@ def paired(seed, event, old, new, horizon, scenes=None):
     tracks=[]
     for name,player in (("old",old),("new",new)):
         moves=[] if scenes is not None else None
-        v=evaluate(player,rows,hit,moves)
+        v=evaluate(player,rows,hit,moves,measured=measured)
         tracks.append(moves)
         for field in ("gap","other","end_error","first","shots"):
             r[name+"_"+field]=getattr(v,field)
@@ -215,7 +215,7 @@ def totals(records):
     return result
 
 
-def trials(logs, base, candidate, api, horizon, scenes=None):
+def trials(logs, base, candidate, api, horizon, scenes=None, *, measured=False):
     from benchmark import snapshot
     if not 2<=horizon<=60:
         raise ValueError("Expected 2 to 60 observed frames")
@@ -232,10 +232,10 @@ def trials(logs, base, candidate, api, horizon, scenes=None):
                 if key in seen:
                     raise ValueError("Duplicate trial")
                 seen.add(key)
-                rows.append(paired(seed,event,old,new,horizon,scenes))
+                rows.append(paired(seed,event,old,new,horizon,scenes,measured=measured))
     if not rows:
         raise ValueError("No recorded damage events")
-    return dict(base=a,candidate=b,horizon=horizon,summary=totals(rows),records=rows)
+    return dict(base=a,candidate=b,horizon=horizon,measured_motion=measured,summary=totals(rows),records=rows)
 
 
 def write(report,out,scenes=None):
@@ -262,10 +262,12 @@ if __name__=="__main__":
     parser.add_argument("--horizon",type=int,default=24)
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--view",action="store_true",help="Include an interactive offline trajectory viewer")
+    parser.add_argument("--measured-motion",action="store_true",
+                        help="Check sensitivity to the fitted acceleration and outer wall slide model")
     args=parser.parse_args()
     try:
         scenes=[] if args.view else None
-        data=trials(args.logs,args.base,args.candidate,args.game,args.horizon,scenes)
+        data=trials(args.logs,args.base,args.candidate,args.game,args.horizon,scenes,measured=args.measured_motion)
         write(data,args.out,scenes)
         print(json.dumps(data["summary"],indent=2))
     except (ValueError,TypeError,KeyError,RuntimeError,OSError,EOFError) as exc:

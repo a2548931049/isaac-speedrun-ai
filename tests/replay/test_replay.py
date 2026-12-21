@@ -13,6 +13,7 @@ import combat_replay as replay
 import replay_eval
 from benchmark import snapshot
 from runtime import runtime
+from motion_error import Check
 
 
 def run_sample(mod, inject="", ticks=71):
@@ -113,6 +114,29 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual([len(e["rows"]) for e in events],[5,1,0])
         self.assertEqual(events[1]["rows"][1]["s"]["time"],12)
 
+    def test_dying_ring_fly_does_not_gain_a_forecast(self):
+        _, lines = run_sample(self.recording, """
+            a.Type=EntityType.ENTITY_RING_OF_FLIES
+            a.HasMortalDamage=function() return true end
+            world.entities={a}
+        """, ticks=3)
+        event, = replay.packets(lines)
+        row = event["rows"][1]
+        actor = row["actors"][1]
+        self.assertTrue(actor["mortal"])
+        self.assertFalse(actor["dead"])
+        player = replay.Player(replay.API, ROOT / "isaac_speedrun_ai")
+        fly = row["s"]["foes"][1]
+        fly["targetable"] = False
+        for flag,centre in ((True,False), (None,False), (False,True)):
+            if flag is None:
+                actor.pop("mortal")
+            else:
+                actor["mortal"] = flag
+            data = player.inputs(row)
+            player.run(data)
+            self.assertEqual(data.s.foes[1].ringX is not None, centre)
+
     def test_visibility_queries(self):
         _, lines = run_sample(self.recording, """
             a.Type=EntityType.ENTITY_HOST
@@ -202,6 +226,12 @@ class ReplayTests(unittest.TestCase):
         changed=replay_eval.evaluate(self.player,rows,dict(h,ex=h["ex"]+100),b)
         self.assertEqual(a,b)
         self.assertNotEqual(first.gap,changed.gap)
+        measured=[]
+        replay_eval.evaluate(self.player,rows,h,measured,measured=True)
+        self.assertNotEqual(measured,a)
+        original=[]
+        replay_eval.evaluate(self.player,rows,h,original)
+        self.assertEqual(a,original)
         h["flags"]="8"
         self.assertEqual(replay_eval.target_window(event,24)[1],"unsupported_source")
         h["ray"]=[120,280,400,0,16]
@@ -209,6 +239,36 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(replay_eval.final_gap(h,551,280,10),5)
         rows[0]["s"]["p"]["inv"]=3
         self.assertEqual(replay_eval.target_window(event,24)[1],"invulnerable")
+
+    def test_recorded_control_error_does_not_use_hit_or_call_pilot(self):
+        event, = replay.packets(self.lines)
+        check = Check()
+        first = list(check.errors(event,[1,6,24]))
+        self.assertEqual(len(first),59+54+36)
+        event.pop("hit")
+        self.assertEqual(first,list(check.errors(event,[1,6,24])))
+        event["rows"][5]["s"]["time"] += 1
+        with self.assertRaisesRegex(ValueError,"Nonconsecutive"):
+            list(check.errors(event,[1]))
+
+    def test_optional_motion_model_is_bounded_and_stays_on_the_wall(self):
+        lua = self.player.lua
+        step = lua.execute("""
+            local motion=dofile(TEST_ROOT.."/bench/movement.lua")
+            return function(x,y,speed,measured,legacy)
+                local p={Position=Vector(x,y),Velocity=Vector(0,2),Size=10,MoveSpeed=speed}
+                local r={w=15,h=9,blocks={},measured=measured}
+                motion.step(p,{mx=0,my=1},r,legacy)
+                return p.Position.X,p.Position.Y,p.Velocity.Y
+            end
+        """)
+        self.assertEqual(step(320,280,1.7,True,False),step(320,280,1.7,False,False))
+        self.assertEqual(step(320,280,1.3,True,True),step(320,280,1.3,False,True))
+        self.assertEqual(step(69.9,280,1,False,False)[:2], (69.9,280))
+        x,y,vy = step(69.9,280,1,True,False)
+        self.assertEqual(x,70)
+        self.assertGreater(y,280)
+        self.assertGreater(vy,0)
 
 
 if __name__=="__main__":

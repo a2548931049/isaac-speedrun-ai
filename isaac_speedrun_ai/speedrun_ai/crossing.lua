@@ -208,10 +208,11 @@ function Crossing.edges(s,a,room,m,cost)
                     local side=abs(step)==1 and a.width or 1
                     while at and at.timed and not at.blocked and (cost[at.i] or 0)<1000 do
                         tiles[#tiles+1]=at
-                        if #tiles>1 then
-                            add(before,tiles,a.cells[at.i-side],true)
-                            add(before,tiles,a.cells[at.i+side],true)
-                        end
+                        -- A single raised tile can be the junction between
+                        -- two bridges (1.471). Include its turns in the
+                        -- same timed graph as the straight approach.
+                        add(before,tiles,a.cells[at.i-side],true)
+                        add(before,tiles,a.cells[at.i+side],true)
                         at=a.cells[at.i+step]
                     end
                     add(before,tiles,at)

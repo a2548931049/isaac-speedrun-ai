@@ -208,6 +208,18 @@ local function frailBeam(s,mem)
     local age=s.time-lock.at
     if age>21 then return end
     s.urgent=true
+    -- A silent charge can still acquire Isaac's new bearing during the
+    -- stationary shoot pose. Keep sliding across this second line until
+    -- a live beam replaces the warnings or the attack ends.
+    if lock.early and age>=4 then
+        if not lock.retryX then
+            local x,y=p.x-f.x,p.y-f.y
+            local scale=1320/max(1,sqrt(x*x+y*y))
+            lock.retryX,lock.retryY=x*scale,y*scale
+        end
+        s.hazards[#s.hazards+1]={hazard="beam",sourceId=f.id,x=f.x,y=f.y,vx=0,vy=0,
+            dx=lock.retryX,dy=lock.retryY,len2=1320^2,turn=0,r=24,weight=1.6,safeFor=max(0,16-age)}
+    end
     s.hazards[#s.hazards+1]={hazard="beam",sourceId=f.id,x=f.x,y=f.y,vx=0,vy=0,
         dx=lock.dx,dy=lock.dy,len2=1320^2,turn=0,r=21,weight=1.8,safeFor=max(0,(lock.early and -3 or 16)-age)}
 end
@@ -369,6 +381,10 @@ function Danger.prepare(s,mem,cfg,arena)
             and s.bombLanes and s.chargeThreat
         if crowdedFire then r=r+6 end
         local margin=solid and 4 or base+(h.chaser and 17 or contact and 5 or 0)
+        -- Stoney is solid but changes course on contact. Do not assume
+        -- a gap will open because it would have crossed the room by t14.
+        local stoney=solid and s.attackWindows and h.type==EntityType.ENTITY_STONEY
+        if stoney then margin=26*cfg.caution end
         if contact and s.attackWindows and s.fight and not s.build.melee and p.inv<10 and closingFast(p,h) then
             s.chargeThreat,s.urgent=true,true
             r,margin=r+4,max(margin,36*cfg.caution)
@@ -388,6 +404,7 @@ function Danger.prepare(s,mem,cfg,arena)
         if h.chargeHead and not s.build.melee and s.build.range>125 then
             -- A head can swing into a perpendicular dash in three ticks.
             -- Leave space to turn before trying to cross its firing axis.
+            if h.rushX then r=r+10 end
             margin=max(margin,96*cfg.caution)
             if h.d<115 then s.chargeThreat=true end
         end
@@ -434,7 +451,8 @@ function Danger.prepare(s,mem,cfg,arena)
             and (h.x-p.x)^2+(h.y-p.y)^2<(r+speed+sqrt(vx*vx+vy*vy)+4)^2 then
             local cc,ss=cos(turn)*accel,sin(turn)*accel
             local imminent=s.imminent or {}
-            imminent[#imminent+1]={x=h.x+vx*cc-vy*ss,y=h.y+vx*ss+vy*cc,r=r-0.8}
+            imminent[#imminent+1]={x=h.pathX and h.pathX[1] or h.x+vx*cc-vy*ss,
+                y=h.pathY and h.pathY[1] or h.y+vx*ss+vy*cc,r=r-0.8}
             s.imminent=imminent
         end
         if shot or kind=="beam" or kind=="ring" then moving=moving+1 end
@@ -445,6 +463,8 @@ function Danger.prepare(s,mem,cfg,arena)
             local bx,by
             if h.pathX then
                 bx,by=h.pathX[t],h.pathY[t]
+            elseif stoney then
+                bx,by=h.x+vx*min(t,6),h.y+vy*min(t,6)
             elseif turn~=0 or accel~=1 or h.changeIn or h.sineAge then
                 bx,by=ax,ay
                 for k=t0+1,t do
@@ -459,6 +479,12 @@ function Danger.prepare(s,mem,cfg,arena)
             else bx,by=h.x+vx*t,h.y+vy*t end
             if t>start and (not h.expires or t0<h.expires) then
                 local w=h.weight
+                -- Overlapping slicks can fill the only way out of a Dip
+                -- launch or a slide. Damaging pools retain full weight.
+                if (s.whistle or s.slideThreat) and kind=="pool"
+                    and h.variant==EffectVariant.CREEP_SLIPPERY_BROWN then
+                    w=w*0.04
+                end
                 if contact and t<=inv-4 then w=w*0.09 end
                 if h.fetus and h.age+t<8 then w=w*0.025 end
                 local radius=r

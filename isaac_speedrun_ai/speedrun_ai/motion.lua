@@ -196,13 +196,25 @@ end
 
 -- Only reserve a turn for a closing, moving blast zone. A stationary
 -- explosive or a contact enemy with its own path keeps the usual scoring.
-local function closingBurst(s)
+local function closingBurst(s,mem)
     local p=s.p
     if not s.attackWindows or s.incoming or p.inv>0 or s.build.immune or s.build.melee then return false end
     for _,f in ipairs(s.foes) do
         if f.boom and f.collides and f.d<185 and (p.x-f.x)*f.vx+(p.y-f.y)*f.vy>3*f.d then
             for _,h in ipairs(s.hazards) do
                 if h.hazard=="landing" and h.sourceId==f.id and h.vx==f.vx and h.vy==f.vy then
+                    -- A straight-moving explosive need not be chased
+                    -- around a corner in the simulation. Require a recent
+                    -- change of bearing from this particular pursuer.
+                    if f.type==EntityType.ENTITY_MULLIGAN and f.variant==2 then
+                        local old=mem.tracksAt==s.time-1 and mem.tracks and mem.tracks[f.id]
+                        if old and old.type==f.type and old.variant==f.variant
+                            and abs(old.vx*f.vy-old.vy*f.vx)>0.4 then
+                            mem.blastTurn={id=f.id,at=s.time}
+                        end
+                        local turn=mem.blastTurn
+                        if turn and turn.id==f.id and s.time-turn.at<=4 then s.burstTurn=f end
+                    end
                     return true
                 end
             end
@@ -319,7 +331,7 @@ end
 local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
     local p,b = s.p,s.build
     local surrounded=s.surrounded
-    local aimWeight=surrounded and 0.06 or s.rotors and 0.12 or s.chargeThreat and 0.2 or 1
+    local aimWeight=surrounded and 0.06 or s.rotors and 0.12 or s.riderAim or s.chargeThreat and 0.2 or 1
     if surrounded then point=nil end
     -- Player.Velocity is sampled after friction. For a speed-1 player the
     -- observed cruise values were 4.36 velocity and 8.7 units per logic tick.
@@ -418,9 +430,20 @@ local function evaluate(s,arena,mem,f,point,ax,ay,best,save,resume)
         if s.rotors and (j==3 or j==6) then
             loss=loss+0.35*spaceCost(s,arena,x,y,p.r)
         end
+        if (s.whistle or s.spit) and (j==3 or j==6) then
+            loss=loss+(s.whistle and 4 or 0.75)*wallCost(arena,x,y,p.r)
+        end
         if s.turnSpace and (j==3 or j==6) then
             local depth=s.turnSpace[arena:index(x,y)] or 0
             loss=loss+min(5,depth)*(j==3 and 48 or 120)
+        end
+        if s.crossSteps and (j==3 or j==6) then
+            local turns=s.crossSteps[arena:index(x,y)] or 0
+            loss=loss+min(5,turns)*(j==3 and 48 or 120)
+        end
+        if s.deadEnds and (j==3 or j==6) then
+            local depth=s.deadEnds[arena:index(x,y)] or 0
+            loss=loss+min(5,depth)*(j==3 and 90 or 220)
         end
         if s.strikes and (j==3 or j==6) then
             -- An arc may still be overhead when we enter the future
@@ -706,6 +729,7 @@ local function splitEscape(s,a,m,cost)
 end
 
 local Hunt=include("speedrun_ai.hunt")
+local shove=include("speedrun_ai.shove")
 
 -- After a clear the pursuer turns with us. Compare bends in both
 -- directions, keeping the second leg inside the room. A newly observed
@@ -980,81 +1004,156 @@ local function correctContact(s,a,mx,my)
     return mx,my
 end
 
+-- If ordinary Globins are all behind the leader, a full surround search
+-- can turn Isaac back into the column. Predict the front body's turn and
+-- keep the usual collision checks for the followers and the wall.
+local function columnLeader(s)
+    -- Match the three-body minimum in escapeLane. A flanker can lose
+    -- collision for a tick, briefly leaving only two visible bodies.
+    if s.boss or s.build.melee or s.p.inv>0 or #s.hazards<3 then return end
+    local lead
+    for _,h in ipairs(s.hazards) do
+        if h.hazard~="body" or h.type~=EntityType.ENTITY_GLOBIN or h.variant~=0
+            or h.boom or h.pathX or not h.d then return end
+        if h.d<155 and h.vx^2+h.vy^2>1.5^2 and (not lead or h.d<lead.d) then lead=h end
+    end
+    if not lead then return end
+    local dx,dy=lead.x-s.p.x,lead.y-s.p.y
+    for _,h in ipairs(s.hazards) do
+        -- A flanker more than 60 degrees off this bearing needs its own
+        -- pursuit forecast. Hand it back to the pack planner.
+        if (h.x-s.p.x)*dx+(h.y-s.p.y)*dy<0.5*h.d*lead.d then return end
+    end
+    lead.pace=max(4.8,sqrt(lead.vx^2+lead.vy^2))
+    return lead
+end
+
 -- Near a wall, backing away from the closest enemy can leave no exit from
 -- the group. Check a sustained sidestep against all pursuers. Defer to the
 -- normal joint planner for fast pairs, incoming shots and other hazards.
 local function escapeLane(s,a,mx,my)
-    if not s.attackWindows or not s.chased or s.build.melee or s.p.inv>0 or s.boss
+    if not s.attackWindows or s.build.melee or s.p.inv>0 or s.boss
         or #s.hazards<3 or #s.hazards>10 or s.preparing or s.pursuit then return mx,my end
     local p,speed=s.p,s.build.moveSpeed
+    -- Veto a lane against the whole pack. Predicting just the closest
+    -- pursuer can recommend crossing directly through its neighbours.
+    local pack=false
+    for _,h in ipairs(s.hazards) do
+        if h.type==EntityType.ENTITY_GLOBIN or (h.type==EntityType.ENTITY_SKINNY and h.variant==2) then
+            pack=true
+            break
+        end
+    end
+    if not (pack or s.chased) then return mx,my end
     local n,nearest=0,math.huge
     for _,h in ipairs(s.hazards) do
-        if not h.chaser or h.hazard~="body" or h.boom or h.pathX or not h.d then return mx,my end
+        local skinny=pack and h.type==EntityType.ENTITY_SKINNY and h.variant==2
+        if (not h.chaser and not skinny) or h.hazard~="body" or h.boom or h.pathX or not h.d then return mx,my end
         if h.d<180 then
             -- Accelerating from rest covers about 14 cruise steps in 18
             -- ticks. A useful lane needs a full body clearance left over.
-            if h.vx*h.vx+h.vy*h.vy>max(0,(14*speed-h.r-p.r)/18)^2 then return mx,my end
+            if not pack and h.vx*h.vx+h.vy*h.vy>max(0,(14*speed-h.r-p.r)/18)^2 then return mx,my end
             n,nearest=n+1,min(nearest,h.d-p.r-h.r)
         end
     end
-    if n<3 or nearest>120 then return mx,my end
-    -- Along a single open wall the ordinary firing plan still has two
-    -- escape directions. Intervene only if both axes are constrained.
+    if n<(pack and 1 or 3) or nearest>(pack and 88 or 120) then return mx,my end
+    -- Ordinary slow groups still leave two escape directions along a
+    -- single open wall. Fast packs can cut off both before we turn.
     local function closed(dx,dy)
         return not a:free(p.x+dx,p.y+dy,p.r) or not a:free(p.x+2*dx,p.y+2*dy,p.r)
     end
-    if not (closed(-40,0) or closed(40,0)) or not (closed(0,-40) or closed(0,40)) then return mx,my end
+    if not pack and (not (closed(-40,0) or closed(40,0)) or not (closed(0,-40) or closed(0,40))) then return mx,my end
     local r=p.r
     local left,right=a.x0+20+r,a.x0+(a.width-1)*40-20-r
     local top,bottom=a.y0+20+r,a.y0+(a.size/a.width-1)*40-20-r
     local xs,ys={},{}
-    local function grade(dx,dy)
+    local length=pack and 26 or 18
+    local turn=pack and 0.5 or 0.3
+    local speeds={}
+    for i,h in ipairs(s.hazards) do
+        local pace=max(3,sqrt(h.vx*h.vx+h.vy*h.vy))
+        if pack then pace=max(pace,h.type==EntityType.ENTITY_GLOBIN and 4.4 or 3.8) end
+        speeds[i]=turn*pace
+    end
+    local best
+    local function grade(dx,dy,turnX,turnY)
         if abs(dx)<0.025 then dx=0 end
         if abs(dy)<0.025 then dy=0 end
         local x,y,vx,vy=p.x,p.y,2*p.vx,2*p.vy
-        for t=1,18 do
+        for t=1,length do
+            if turnX and t==6 then dx,dy=turnX,turnY end
             local nx,ny=accelerate(vx,vy,dx,dy,speed)
             local u,v=x+0.728*vx+0.272*nx,y+0.728*vy+0.272*ny
-            if u<left or u>right then u,nx=max(left,min(right,u)),0 end
-            if v<top or v>bottom then v,ny=max(top,min(bottom,v)),0 end
-            if not a:free(u,v,r) then return -math.huge end
+            -- Reject a blocked step during the initial acceleration.
+            -- Further out, allow the slide to reach the wall.
+            if u<left or u>right then u,nx=pack and t<=3 and x or max(left,min(right,u)),0 end
+            if v<top or v>bottom then v,ny=pack and t<=3 and y or max(top,min(bottom,v)),0 end
+            if not a:free(u,v,r) then
+                if not pack then return -math.huge end
+                if a:free(u,y,r) then v,ny=y,0
+                elseif a:free(x,v,r) then u,nx=x,0
+                else return -math.huge end
+            end
             x,y,vx,vy=u,v,nx,ny
             xs[t],ys[t]=x,y
         end
-        -- Simulate turning toward our *candidate* position. In the first
-        -- six ticks also veto a pass through the observed straight course.
-        local worst,final=30,130
-        for _,h in ipairs(s.hazards) do
+        -- Retain a short straight sweep while the pursuers start turning.
+        local worst,final,first=30,130,length+1
+        for i,h in ipairs(s.hazards) do
             local cx,cy,hx,hy=h.x,h.y,h.vx,h.vy
-            local pace=max(3,sqrt(hx*hx+hy*hy))
             local px,py=p.x,p.y
-            for t=1,18 do
+            for t=1,length do
                 local ex,ey=px-cx,py-cy
-                local k=0.3*pace/max(1,sqrt(ex*ex+ey*ey))
-                hx,hy=0.7*hx+ex*k,0.7*hy+ey*k
+                local k=speeds[i]/max(1,sqrt(ex*ex+ey*ey))
+                hx,hy=(1-turn)*hx+ex*k,(1-turn)*hy+ey*k
                 cx,cy=cx+hx,cy+hy
                 px,py=xs[t],ys[t]
                 local d2=(px-cx)^2+(py-cy)^2
-                if t<=6 then d2=min(d2,(px-h.x-t*h.vx)^2+(py-h.y-t*h.vy)^2) end
+                if t<=(pack and 3 or 6) then d2=min(d2,(px-h.x-t*h.vx)^2+(py-h.y-t*h.vy)^2) end
                 local gap=sqrt(d2)-r-h.r
-                if gap<1 then return -math.huge end
+                if gap<1 then
+                    if not pack or (best and best>=0) then return -math.huge end
+                    first=min(first,t)
+                end
                 worst=min(worst,gap)
-                if t==18 then final=min(final,gap) end
+                if t==length then final=min(final,gap) end
             end
+        end
+        if pack then
+            -- When every straight exit closes, preserve enough time to
+            -- turn instead of treating every trapped route as identical.
+            local risk=first<=length and 500+16*(length-first) or 0
+            return 9*min(6,worst)+final+0.25*sqrt((x-p.x)^2+(y-p.y)^2)
+                -0.5*retreatCost(a,x,y,r)-risk
         end
         return min(20,worst)*3+final+0.35*sqrt((x-p.x)^2+(y-p.y)^2)-0.45*retreatCost(a,x,y,r)
     end
     -- Retain the firing plan unless a different lane is clearly better.
-    local best=grade(mx,my)+15
+    best=grade(mx,my)+15
     for i=2,#directions do
         local d=directions[i]
         local score=grade(d[1],d[2])
         if score>best then best,mx,my=score,d[1],d[2] end
     end
+    -- If even a full-speed exit is cramped, test one 45 or 90 degree
+    -- turn after five ticks. Only the first input is executed.
+    if pack and best<158 then
+        for i=2,#directions,2 do
+            local d=directions[i]
+            for offset=-4,4,2 do
+                if offset~=0 then
+                    local v=directions[(i-2+offset)%16+2]
+                    local score=grade(d[1],d[2],v[1],v[2])-4
+                    if score>best then best,mx,my=score,d[1],d[2] end
+                end
+            end
+        end
+    end
     return mx,my
 end
 
 local Twins=include("speedrun_ai.twins")
+local evadePack=include("speedrun_ai.evasion")
 
 local function combatInput(s,arena,mem,f,point,mx,my)
     local nx,ny=accelerate(2*s.p.vx,2*s.p.vy,mx,my,s.build.moveSpeed)
@@ -1083,6 +1182,25 @@ function Motion.combat(s,arena,mem,cost,cfg)
         s.turnSpace=arena:turnSpace()
     end
     if s.attackWindows and not s.build.melee then
+        -- A Globin can follow down a one-cell lane even when its first
+        -- approach was stopped by a tear. Keep the way out behind us.
+        if not s.boss and not s.incoming and s.p.inv==0 then
+            for _,e in ipairs(s.foes) do
+                if e.type==EntityType.ENTITY_GLOBIN and e.variant==0 and e.collides and e.d<210 then
+                    local lanes=arena:blindLanes()
+                    if not lanes[arena:index(s.p.x,s.p.y)] then
+                        if #s.hazards>=2 and e.hp>3*s.build.damage and next(lanes) then
+                            s.crossSteps=arena:crossings()
+                        end
+                        if e.hp>s.build.damage then s.deadEnds=lanes end
+                    elseif #s.hazards==1 and s.hazards[1].id==e.id and e.targetable and e.d<135 then
+                        s.backX,s.backY=arena:laneRetreat(s.p,e)
+                    end
+                    -- A one-hit target must not hide a second pursuer.
+                    if s.deadEnds or s.backX then break end
+                end
+            end
+        end
         for _,e in ipairs(s.foes) do
             if e.chaser or e.erratic or e.crowds or e.boss or e.vx^2+e.vy^2>1.5 or s.lobber or s.preparing or s.pursuit then
                 s.pockets=arena:pocketMap(s.avoid)
@@ -1096,7 +1214,7 @@ function Motion.combat(s,arena,mem,cost,cfg)
         end
     end
     Danger.prepare(s,mem,cfg,arena)
-    s.closingBurst=closingBurst(s)
+    s.closingBurst=closingBurst(s,mem)
     -- Mixed groups cannot use the dedicated all-hunter escape search.
     -- Preserve the observed initial velocity for each proposed route.
     if s.attackWindows and s.hunter and not s.fight and #s.bombs>1 then
@@ -1118,11 +1236,20 @@ function Motion.combat(s,arena,mem,cost,cfg)
     end
     if s.attackWindows and twin and twin.d<180 and not s.build.melee and s.p.inv<12 then
         local speed=sqrt(twin.vx^2+twin.vy^2)
-        if speed>3 then
+        -- Brief knockback can slow the adult to walking speed while
+        -- the tethered pair is still actively pursuing Isaac.
+        local tethered=false
+        if twin.variant==0 and speed>1.5 and speed<=3 then
+            for _,body in ipairs(s.foes) do
+                if body.type==twin.type and body.variant==10 then tethered=true break end
+            end
+        end
+        if speed>3 or tethered then
             twin.pace=max(twin.variant>=1 and 6.6 or 6.2,speed)
             s.pursuit=twin
         end
     end
+    if s.attackWindows and not s.pursuit then s.pursuit=columnLeader(s) end
     if s.orb and not s.pursuit and s.p.inv<12 then
         -- The dark ball turns gradually, unlike the chasing twin.
         -- Carry its existing momentum into the next steering update.
@@ -1231,6 +1358,12 @@ function Motion.combat(s,arena,mem,cost,cfg)
         if dir then mx,my=dir[1],dir[2] end
     else mem.weave=nil end
     mx,my=escapeLane(s,arena,mx,my)
+    mx,my=evadePack(s,arena,mem,mx,my,accelerate,directions)
+    if s.backX then mx,my=s.backX,s.backY end
+    if s.hopping and not s.incoming and not s.build.melee and s.p.inv==0 then
+        mx,my=shove(s,arena,mx,my,accelerate,directions)
+    end
+    if s.burstTurn then mx,my=Hunt.burstTurn(s,arena,accelerate,directions,mx,my) end
     mx,my=correctContact(s,arena,mx,my)
     return combatInput(s,arena,mem,f,point,mx,my)
 end

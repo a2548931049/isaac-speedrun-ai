@@ -99,6 +99,13 @@ local function predict(f,p,b,isolated)
         if b.kind=="tears" and not b.focus then
             speed=speed+max(0,(dx*p.vx+dy*p.vy)/max(1,d))
         end
+        -- When Famine charges faster than a tear, aiming at his position
+        -- after a stationary target's flight time overshoots the crossing.
+        if f.riderIn and b.kind=="tears" and not b.focus and not b.homing
+            and not b.risky and abs(f.vx)>8 and dx*f.vx<0 then
+            local t=abs(dx)/(speed+abs(f.vx))
+            return f.x+f.vx*t,f.y+f.vy*t,t+0.6
+        end
         -- Intercept |relative position + v*t| = speed*t. Limit the horizon
         -- for bouncing, accelerating and simply unpredictable enemies.
         local a = speed*speed - f.travelX^2 - f.travelY^2
@@ -197,9 +204,33 @@ local function through(s,f)
     return bonus
 end
 
+-- A moving, harmless solid can absorb the next tear. Penalise a blocked
+-- lane only until the expected time of flight. Do not chase a shadow
+-- behind the enemy or interrupt a piercing shot.
+local function guarded(blockers,x,y,tx,ty,speed)
+    local dx,dy=tx-x,ty-y
+    local flight=max(1,sqrt(dx*dx+dy*dy)/speed)
+    for _,h in ipairs(blockers) do
+        local rx,ry=h.x-x,h.y-y
+        local vx,vy=dx-h.vx*min(flight,7),dy-h.vy*min(flight,7)
+        local t=(rx*vx+ry*vy)/max(1,vx*vx+vy*vy)
+        if t>0 and t<1 and (rx-vx*t)^2+(ry-vy*t)^2<(h.r+2)^2 then return true end
+    end
+    return false
+end
+
 function Aim.select(s, arena, mem)
     local b,p = s.build,s.origin or s.p
     local target, best, hidden = nil,-math.huge,nil
+    local blockers
+    if s.attackWindows and not s.boss and straightTears(s) and not b.pierce then
+        for _,h in ipairs(s.hazards) do
+            if h.type==EntityType.ENTITY_STONEY and h.hazard=="slot" then
+                blockers=blockers or {}
+                blockers[#blockers+1]=h
+            end
+        end
+    end
     local history=mem.tracksAt==s.time-1 and mem.tracks or {}
     mem.tracks,mem.tracksAt={},s.time
     local progress=next(history)==nil
@@ -289,6 +320,10 @@ function Aim.select(s, arena, mem)
                 and (mem.exposedDry or 0)>=max(35,3*b.delay) and f.stable>=5
                 and f.vx^2+f.vy^2<0.25 and not (b.melee or b.spectral or b.remote or b.wiz or b.risky)
                 and not arena:hasAxis(f,b) then score=score-160 end
+            if blockers and not f.erratic and clear and guarded(blockers,p.x,p.y,tx,ty,b.shotSpeed) then
+                f.guarded=true
+                score=score-48
+            end
             score = score - min(40,miss*0.31) + through(s,f)
             f.tx,f.ty,f.lead,f.clear = tx,ty,lead,clear
             if score > best then
@@ -317,6 +352,7 @@ function Aim.select(s, arena, mem)
         if target.sees then target.clear=target.clear and target.sees(s.p.x,s.p.y) end
     end
     if target then
+        target.blockers=not target.erratic and blockers
         if target.relocated then mem.badLane=nil end
         if target.id ~= mem.target or target.relocated or target.hp < (mem.hp or math.huge) then
             mem.stale,mem.firingPoint = 0,nil
@@ -409,6 +445,7 @@ function Aim.opportunity(s,focus)
                 local score = (f==focus and 25 or 0) + (f.boss and 32 or 0) - miss*0.32 - f.d*0.04
                 if f.d<90 and f.chaser then score=score+52 end
                 if f.hp<=b.damage then score=score+28 end
+                if f.guarded then score=score-90 end
                 if score>best then best,target=score,f end
             end
         end
@@ -432,7 +469,20 @@ local function safe(s,arena,x,y)
     if not b.immune and not b.remote and s.tnt and s.p.inv<8 then
         for _,h in ipairs(s.tnt) do
             local dx,dy=h.x-p.x,h.y-p.y
-            if dx*dx+dy*dy<105^2 and dx*x+dy*y>0 and abs(dx*y-dy*x)<h.r+(b.kind=="ring" and 40 or 7) then return false end
+            local along=dx*x+dy*y
+            if dx*dx+dy*dy<105^2 and along>0 then
+                local cross=dx*y-dy*x
+                local width=h.r+(b.kind=="ring" and 40 or 7)
+                if abs(cross)<width then return false end
+                -- A straight tear inherits transverse motion. Check the
+                -- swept line up to the barrel, not just the input axis.
+                if s.attackWindows and b.kind=="tears" and not b.focus then
+                    local vx,vy=s.launchX or p.vx,s.launchY or p.vy
+                    local speed=max(1,b.shotSpeed+max(0,vx*x+vy*y))
+                    local drift=(vx*y-vy*x)/speed
+                    if abs(cross-along*drift)<width*sqrt(1+drift*drift) then return false end
+                end
+            end
         end
     end
     if not b.risky or b.remote or (b.fireMindOnly and p.inv>=16) then return true end
@@ -572,6 +622,7 @@ function Aim.cost(x,y,f,b,mark,vx,vy)
     local value = (miss*0.22 + max(0,miss-tolerance)*0.78)*k + max(0,miss-f.r-5)*0.58
         + max(0,f.near-d)*2.8 + max(0,d-(f.engageRange or b.range))*1.55
         + abs(d-f.ideal)*(b.melee and 0.95 or 0.38)
+    if f.blockers and guarded(f.blockers,x,y,f.tx,f.ty,b.shotSpeed) then value=value+140 end
     if f.sideBeam and not b.melee and not b.remote then
         -- Set up a vertical shot before the next sideways attack.
         value=value+min(180,abs(dx))*1.15
